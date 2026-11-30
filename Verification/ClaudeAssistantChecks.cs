@@ -50,6 +50,26 @@ internal static class ClaudeAssistantChecks
         { handler.Reply = _ => Task.FromResult(Response(data)); Refused(() => Send(), "text replies only", "Claude refuses tool/action responses"); }
         handler.Reply = _ => Task.FromResult(Response(new string('x', 131073)));
         Refused(() => Send(), "text-size limit", "Claude response byte limit enforced");
+        var longReply = new string('x', 20000) + "\nLast line.";
+        handler.Reply = _ => Task.FromResult(Response(JsonSerializer.Serialize(new
+        {
+            content = new[] { new { type = "text", text = longReply } },
+            stop_reason = "end_turn"
+        })));
+        check(Send().GetAwaiter().GetResult() == longReply, "AI Assist retains long replies through the final line");
+        foreach (var (providerName, json) in new[]
+        {
+            ("Claude", """{"content":[{"type":"text","text":"Partial"}],"stop_reason":"max_tokens"}"""),
+            ("OpenAI", """{"output":[{"type":"message","content":[{"type":"output_text","text":"Partial"}]}],"incomplete_details":{"reason":"max_output_tokens"}}"""),
+            ("Hatz", """{"choices":[{"message":{"content":"Partial"},"finish_reason":"length"}]}"""),
+            ("Ollama", """{"message":{"content":"Partial"},"done_reason":"length"}""")
+        })
+        {
+            handler.Reply = _ => Task.FromResult(Response(json));
+            var partial = Send(options with { Provider = providerName }).GetAwaiter().GetResult();
+            check(partial.StartsWith("Partial") && partial.Contains("provider reached its output limit"),
+                providerName + " preserves partial text and identifies a provider output limit");
+        }
         foreach (var (code, message) in new[] { (HttpStatusCode.Unauthorized, "rejected access"), (HttpStatusCode.TooManyRequests, "quota") })
         { handler.Reply = _ => Task.FromResult(Response("private provider error must not leak", code)); Refused(() => Send(), message, "Claude HTTP errors are safely explained: " + code); }
         foreach (var (code, message) in new[] { ("insufficient_quota", "quota or billing"), ("slow_down", "temporarily rate-limited"), ("project_spend_limit_exceeded", "project reached its spend limit") })

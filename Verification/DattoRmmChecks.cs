@@ -111,6 +111,16 @@ internal static class DattoRmmChecks
             check(Field<Grid>("DattoPage").Visibility==Visibility.Visible && Field<Grid>("ImmyBotPage").Visibility==Visibility.Collapsed && Field<Button>("DattoExportButton").IsEnabled,"Deployment target switches to gated Datto export without overlapping ImmyBot");
             Field<ComboBox>("DattoScriptKindBox").SelectedIndex=1;
             check(new System.Windows.Documents.TextRange(Field<RichTextBox>("DattoScriptBox").Document.ContentStart,Field<RichTextBox>("DattoScriptBox").Document.ContentEnd).Text.Contains("IA_ACTION"),"Datto preview selector shows the generated payload");
+            proofField.SetValue(window, null);
+            Invoke("UpdateDattoPage");
+            var next = Field<Button>("DattoNextActionButton");
+            var preview = Field<RichTextBox>("DattoScriptBox");
+            check(!Field<Button>("DattoExportButton").IsEnabled && next.Visibility == Visibility.Visible &&
+                  Equals(next.Content, "Open Sandbox") &&
+                  string.IsNullOrWhiteSpace(new System.Windows.Documents.TextRange(preview.Document.ContentStart, preview.Document.ContentEnd).Text),
+                "Datto shows the Sandbox action beside the export status and leaves the blocked preview empty");
+            proofField.SetValue(window, proof);
+            Invoke("UpdateDattoPage");
             var content=(FrameworkElement)window.Content;content.Measure(new Size(1240,900));content.Arrange(new Rect(0,0,1240,900));content.UpdateLayout();
             var bitmap=new System.Windows.Media.Imaging.RenderTargetBitmap(1240,900,96,96,System.Windows.Media.PixelFormats.Pbgra32);bitmap.Render(content);
             var png=new System.Windows.Media.Imaging.PngBitmapEncoder();png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));using(var output=File.Create(Path.Combine(folder,"Datto-Ready.png")))png.Save(output);

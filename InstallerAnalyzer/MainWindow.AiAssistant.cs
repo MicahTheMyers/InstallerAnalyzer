@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Threading;
 using InstallerAnalyzer.Services;
@@ -16,13 +17,19 @@ public partial class MainWindow
     private readonly List<AiChatTurn> _aiHistory = new();
     private CancellationTokenSource? _aiRequest;
     private int _aiGeneration;
-    private bool _aiExpanded, _aiRecentTargetsLoaded;
-    private Rect _aiOriginalBounds;
+    private bool _aiExpanded, _aiPanelHidden, _aiRecentTargetsLoaded;
+    private double _aiSideWidth = 380, _aiBottomHeight = 380;
     private string _aiOpenAiModel = "", _aiOllamaModel = "", _aiClaudeModel = "";
     private string _aiHatzModel = "auto";
     private int _aiModelProviderIndex;
     private bool _includeAiEditorScript = true;
     private string SelectedAiProvider => AiProviderBox.SelectedIndex switch { 1 => "Ollama", 2 => "Claude", 3 => "Hatz", _ => "OpenAI" };
+    private static string AiProviderDisplayName(string provider) => provider switch
+    {
+        "Hatz" => "Hatz AI",
+        "Ollama" => "Local Ollama",
+        _ => provider
+    };
     private string SelectedAiModel => AiProviderBox.SelectedIndex switch { 1 => _aiOllamaModel, 2 => _aiClaudeModel, 3 => _aiHatzModel, _ => _aiOpenAiModel };
     private void RememberAiModel(int index)
     {
@@ -72,41 +79,52 @@ public partial class MainWindow
             CancelAiRequest(); _aiHistory.Clear(); _aiMessages.Clear(); AiQuestionBox.Clear();
             AiChatStatus.Text = "AI Assist is off. No requests are sent.";
         }
-        else if (_aiRequest is null)
-        {
-            AiChatStatus.Text = "Ready. Preview diagnostics, then ask a question.";
-        }
-        var visible = AiIsEnabled && (AnalyzePage.Visibility == Visibility.Visible || SandboxPage.Visibility == Visibility.Visible ||
+        else if (AiChatStatus.Text == "AI Assist is off. No requests are sent.")
+            AiChatStatus.Text = "Choose an installer or run.";
+        var available = AiIsEnabled && (AnalyzePage.Visibility == Visibility.Visible || SandboxPage.Visibility == Visibility.Visible ||
             DeploymentPage.Visibility == Visibility.Visible || TestModePage.Visibility == Visibility.Visible || SettingsPage.Visibility == Visibility.Visible);
-        AiAssistPanel.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-        if (visible && !_aiExpanded)
+        _aiExpanded = available && !_aiPanelHidden;
+        AiAssistPanel.Visibility = _aiExpanded ? Visibility.Visible : Visibility.Collapsed;
+        AiResizeHandle.Visibility = AiAssistPanel.Visibility;
+        ShowAiAssistButton.Visibility = available && _aiPanelHidden ? Visibility.Visible : Visibility.Collapsed;
+        if (_aiExpanded)
         {
-            _aiOriginalBounds = new Rect(Left, Top, Width, Height);
-            _aiExpanded = true;
-            var area = SystemParameters.WorkArea;
-            if (WindowState == WindowState.Normal)
-            {
-                if (area.Width >= Width + 380) Width += 380;
-                else Height = Math.Min(area.Height, Height + 280);
-                Left = Math.Clamp(Left, area.Left, Math.Max(area.Left, area.Right - Width));
-                Top = Math.Clamp(Top, area.Top, Math.Max(area.Top, area.Bottom - Height));
-            }
-            LoadRecentAiTargets(); LayoutAiPanel();
+            LoadRecentAiTargets();
+            LayoutAiPanel();
         }
-        else if (!visible && _aiExpanded)
+        else
         {
-            _aiExpanded = false;
             SetWorkspaceColumns(0);
             AiBottomRow.Height = new GridLength(0);
-            if (WindowState == WindowState.Normal)
-            {
-                var area = SystemParameters.WorkArea;
-                Width = Math.Min(area.Width, _aiOriginalBounds.Width); Height = Math.Min(area.Height, _aiOriginalBounds.Height);
-                Left = Math.Clamp(_aiOriginalBounds.Left, area.Left, Math.Max(area.Left, area.Right - Width));
-                Top = Math.Clamp(_aiOriginalBounds.Top, area.Top, Math.Max(area.Top, area.Bottom - Height));
-            }
         }
         UpdateAiProviderControls();
+    }
+
+    private void HideAiAssist_Click(object sender, RoutedEventArgs e)
+    {
+        _aiPanelHidden = true;
+        UpdateAiAssistVisibility();
+    }
+
+    private void ShowAiAssist_Click(object sender, RoutedEventArgs e)
+    {
+        _aiPanelHidden = false;
+        UpdateAiAssistVisibility();
+    }
+
+    private double MaximumAiSideWidth => Math.Clamp(ActualWidth - 1040, 340, 640);
+    private double MaximumAiBottomHeight => Math.Max(340, WorkspaceGrid.ActualHeight - 200);
+
+    private void AiResizeHandle_DragDelta(object sender, DragDeltaEventArgs e)
+    {
+        if (Grid.GetRow(AiAssistPanel) == 1)
+            _aiBottomHeight = Math.Clamp(AiBottomRow.Height.Value - e.VerticalChange, 340, MaximumAiBottomHeight);
+        else
+        {
+            var width = (Grid.GetColumn(AiAssistPanel) == 0 ? WorkspaceLeftColumn : WorkspaceRightColumn).Width.Value;
+            _aiSideWidth = Math.Clamp(width + (Grid.GetColumn(AiAssistPanel) == 0 ? e.HorizontalChange : -e.HorizontalChange), 340, MaximumAiSideWidth);
+        }
+        LayoutAiPanel();
     }
 
     private void LayoutAiPanel()
@@ -114,7 +132,7 @@ public partial class MainWindow
         if (ActualWidth >= 1420)
         {
             AiPrivacyText.Visibility = Visibility.Visible;
-            SetWorkspaceColumns(380);
+            SetWorkspaceColumns(Math.Min(_aiSideWidth, MaximumAiSideWidth));
             AiBottomRow.Height = new GridLength(0);
             Grid.SetRow(AiAssistPanel, 0);
         }
@@ -122,9 +140,18 @@ public partial class MainWindow
         {
             AiPrivacyText.Visibility = Visibility.Collapsed;
             SetWorkspaceColumns(0);
-            AiBottomRow.Height = new GridLength(Math.Clamp(ActualHeight * .42, 360, 400));
+            AiBottomRow.Height = new GridLength(Math.Min(_aiBottomHeight, MaximumAiBottomHeight));
             Grid.SetRow(AiAssistPanel, 1);
         }
+        var bottom = Grid.GetRow(AiAssistPanel) == 1;
+        Grid.SetRow(AiResizeHandle, Grid.GetRow(AiAssistPanel));
+        Grid.SetColumn(AiResizeHandle, Grid.GetColumn(AiAssistPanel));
+        AiResizeHandle.Width = bottom ? double.NaN : 7;
+        AiResizeHandle.Height = bottom ? 7 : double.NaN;
+        AiResizeHandle.HorizontalAlignment = bottom ? HorizontalAlignment.Stretch :
+            Grid.GetColumn(AiAssistPanel) == 0 ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        AiResizeHandle.VerticalAlignment = bottom ? VerticalAlignment.Top : VerticalAlignment.Stretch;
+        AiResizeHandle.Cursor = bottom ? Cursors.SizeNS : Cursors.SizeWE;
     }
 
     private void SetWorkspaceColumns(double aiSideWidth)
@@ -155,7 +182,7 @@ public partial class MainWindow
         var local = AiProviderBox.SelectedIndex == 1;
         AiCloudSettings.Visibility = local ? Visibility.Collapsed : Visibility.Visible;
         AiLocalSettings.Visibility = local ? Visibility.Visible : Visibility.Collapsed;
-        var providerName = SelectedAiProvider == "Hatz" ? "Hatz AI" : SelectedAiProvider;
+        var providerName = AiProviderDisplayName(SelectedAiProvider);
         var usageText = SelectedAiProvider == "Hatz" ? "API usage follows your Hatz account's limits. " : "API usage is billed separately from chat subscriptions. ";
         AiApiKeyLabel.Text = providerName + " API key";
         AiModelBox.ToolTip = SelectedAiProvider == "Hatz" ? "Use auto or a model ID available to your Hatz account."
@@ -321,7 +348,7 @@ public partial class MainWindow
             var snapshot = await Task.Run(() => AiDiagnosticContext.Build(target.Label, target.Folder, controls), request.Token);
             request.Token.ThrowIfCancellationRequested();
             var key = options.Provider == "Ollama" ? "" : AiCredentialStore.Load(options.Provider);
-            AiChatStatus.Text = "Waiting for " + options.Provider + "…";
+            AiChatStatus.Text = "Waiting for " + AiProviderDisplayName(options.Provider) + "…";
             var answer = await _aiChat.SendAsync(options, key, snapshot, _aiHistory.ToArray(), redactedQuestion, request.Token, editorScript);
             if (generation != _aiGeneration || !AiIsEnabled) return;
             _aiMessages.Add(new("AI Assist", answer));

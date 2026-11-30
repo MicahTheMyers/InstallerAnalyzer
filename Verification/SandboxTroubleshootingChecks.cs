@@ -17,6 +17,8 @@ internal static class SandboxTroubleshootingChecks
         File.WriteAllText(Path.Combine(folder, "analysis-debug.jsonl"), "Failure: password=secret-example");
         File.WriteAllText(Path.Combine(folder, "netfx3-install.txt"), "Feature source unavailable");
         File.WriteAllText(Path.Combine(folder, "bootstrapper-process-exits.json"), "{}");
+        File.WriteAllText(Path.Combine(folder, "registry-snapshot.json"), """{"Path":"C:\\Users\\ExampleUser\\AppData\\Local\\app.exe","Password":"json-secret","Step":4}""");
+        File.WriteAllText(Path.Combine(folder, "process-snapshot.json"), """{"unfinished":""");
         File.WriteAllText(Path.Combine(folder, "installer.exe"), "binary fixture");
         File.WriteAllText(Path.Combine(folder, "settings.json"), "private fixture");
         var flags = BindingFlags.NonPublic | BindingFlags.Instance;
@@ -56,6 +58,16 @@ internal static class SandboxTroubleshootingChecks
                 check(zip.Entries.All(e => !e.Name.EndsWith("installer.exe") && !e.Name.EndsWith("settings.json")) &&
                       zip.Entries.Where(e => e.Name.EndsWith(".jsonl")).All(e => !Read(e).Contains("secret-example")),
                     "Troubleshooting export redacts logged credentials and excludes binaries and raw settings");
+                using var data = JsonDocument.Parse(Read(zip.Entries.Single(e => e.Name.EndsWith("registry-snapshot.json"))));
+                var redacted = data.RootElement;
+                check(redacted.GetProperty("Path").GetString() == @"C:\Users\[USER]\AppData\Local\app.exe" &&
+                      redacted.GetProperty("Password").GetString() == "[REDACTED]" && redacted.GetProperty("Step").GetInt32() == 4,
+                    "Redacted diagnostic JSON retains valid Windows paths, credential masking and numeric values");
+                using var eventLine = JsonDocument.Parse(Read(zip.Entries.Single(e => e.Name.EndsWith("analysis-debug.jsonl"))).Trim());
+                check(eventLine.RootElement.GetProperty("Text").GetString()!.Contains("[REDACTED]") &&
+                      !zip.Entries.Any(e => e.Name.EndsWith("process-snapshot.json")) &&
+                      Read(zip.GetEntry("manifest.json")!).Contains("invalid or incomplete JSON"),
+                    "Troubleshooting bundles retain malformed log lines as text and report omitted invalid JSON");
             }
             var existing = File.ReadAllBytes(destination);
             var failed = false;

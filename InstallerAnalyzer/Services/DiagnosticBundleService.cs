@@ -66,11 +66,13 @@ public static class DiagnosticBundleService
                             var entry = archive.CreateEntry(entryName, CompressionLevel.Optimal);
                             using var output = entry.Open(); using var input = File.OpenRead(file); input.CopyTo(output);
                         }
-                        else Write(archive, entryName, AiDiagnosticContext.Redact(AnalysisArtifactReader.ReadText(file, 2 * 1024 * 1024)));
+                        else Write(archive, entryName, RedactArtifact(name, AnalysisArtifactReader.ReadText(file, 2 * 1024 * 1024)));
                         paths.Add(entryName); included++; bytes += info.Length;
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     { warnings.Add(name + " could not be read."); omitted++; }
+                    catch (JsonException)
+                    { warnings.Add(name + " omitted: invalid or incomplete JSON."); omitted++; }
                 }
             manifest.Add(new { Test = record.Installer, record.Result, Files = paths, Warnings = warnings });
         }
@@ -88,6 +90,23 @@ public static class DiagnosticBundleService
         }, new JsonSerializerOptions { WriteIndented = true }));
         return new(included, omitted);
     }
+    private static string RedactArtifact(string name, string content)
+    {
+        if (name.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+            return RedactContext(JsonNode.Parse(content))?.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) ?? "null";
+        if (!name.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase))
+            return AiDiagnosticContext.Redact(content);
+
+        var output = new StringBuilder();
+        using var reader = new StringReader(content);
+        while (reader.ReadLine() is { } line)
+        {
+            if (string.IsNullOrWhiteSpace(line)) continue;
+            try { output.AppendLine(RedactContext(JsonNode.Parse(line))?.ToJsonString() ?? "null"); }
+            catch (JsonException) { output.AppendLine(JsonSerializer.Serialize(new { Text = AiDiagnosticContext.Redact(line) })); }
+        }
+        return output.ToString();
+    }
     private static bool IsDiagnosticFile(string name)
     {
         if (Allowed.Contains(name)) return true;
@@ -102,7 +121,8 @@ public static class DiagnosticBundleService
     private static JsonNode? RedactContext(JsonNode? node)
     {
         if (node is JsonObject item)
-            return new JsonObject(item.Select(pair => new KeyValuePair<string, JsonNode?>(pair.Key, RedactContext(pair.Value))));
+            return new JsonObject(item.Select(pair => new KeyValuePair<string, JsonNode?>(pair.Key,
+                AiDiagnosticContext.IsCredentialField(pair.Key) && pair.Value is not null ? JsonValue.Create("[REDACTED]") : RedactContext(pair.Value))));
         if (node is JsonArray array)
             return new JsonArray(array.Select(RedactContext).ToArray());
         if (node is JsonValue value && value.TryGetValue<string>(out var text))

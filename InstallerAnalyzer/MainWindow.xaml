@@ -425,7 +425,7 @@
                     </WrapPanel>
                   </StackPanel>
                 </Border>
-                <Border Style="{StaticResource CardStyle}"><StackPanel><TextBlock Text="DEPLOYMENT READINESS" Foreground="{DynamicResource Link}" FontWeight="Bold"/><TextBlock x:Name="DeploymentReadinessText" Text="VALIDATION REQUIRED" Foreground="#E7B75D" FontSize="18" FontWeight="Bold" Margin="0,9,0,2"/><TextBlock x:Name="DeploymentConfidenceText" Text="Deployment Confidence: 0%" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,5"/><ListBox x:Name="DeploymentConfidenceList" PreviewMouseWheel="SandboxInnerScroll_PreviewMouseWheel" BorderThickness="0" Background="Transparent" MaxHeight="150" Margin="0,0,0,7"><ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,1,0,1"/></DataTemplate></ListBox.ItemTemplate></ListBox><TextBlock Text="Package contains only files ImmyBot needs uploaded. Scripts are copied from the ImmyBot page." Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,10"/><Button x:Name="ExportImmyBotButton" Style="{StaticResource PrimaryButton}" Content="Create ImmyBot Package" Click="ExportImmyBot_Click" IsEnabled="False" HorizontalAlignment="Left"/></StackPanel></Border>
+                <Border Style="{StaticResource CardStyle}"><StackPanel><TextBlock Text="DEPLOYMENT READINESS" Foreground="{DynamicResource Link}" FontWeight="Bold"/><TextBlock x:Name="DeploymentReadinessText" Text="VALIDATION REQUIRED" Foreground="#E7B75D" FontSize="18" FontWeight="Bold" Margin="0,9,0,2"/><TextBlock x:Name="DeploymentConfidenceText" Text="Deployment Confidence: 0%" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,5"/><ListBox x:Name="DeploymentConfidenceList" PreviewMouseWheel="SandboxInnerScroll_PreviewMouseWheel" BorderThickness="0" Background="Transparent" MaxHeight="150" Margin="0,0,0,7"><ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,1,0,1"/></DataTemplate></ListBox.ItemTemplate></ListBox><TextBlock Text="Copy the scripts from Deployment with ImmyBot selected. Upload the files in the package." Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,10"/><Button x:Name="ExportImmyBotButton" Style="{StaticResource PrimaryButton}" Content="Create ImmyBot Package" Click="ExportImmyBot_Click" IsEnabled="False" HorizontalAlignment="Left"/></StackPanel></Border>
               </StackPanel></ScrollViewer>
             </Grid>
             <TextBlock Grid.Row="3" x:Name="SandboxArtifactText" Text="No Sandbox session has been started." Foreground="{DynamicResource Muted}" Margin="2,10,0,0" VerticalAlignment="Center"/>
@@ -452,8 +452,16 @@
           <Grid x:Name="DattoPage" Grid.Row="1" Visibility="Collapsed">
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
             <StackPanel Margin="0,0,0,14"><TextBlock Text="Datto RMM" FontSize="22" FontWeight="Bold"/><TextBlock Text="Create a component from validated machine-wide installation and removal strategies." Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,5,0,0"/></StackPanel>
-            <Border Grid.Row="1" Style="{StaticResource CardStyle}" Margin="0,0,0,14"><StackPanel><TextBlock x:Name="DattoStatusText" Text="Complete Sandbox validation first." TextWrapping="Wrap" FontWeight="SemiBold"/><TextBlock Text="The ZIP contains a component launcher, PowerShell payload and required attachments. Create the component using the included instructions; live Datto tenant validation remains separate." Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"/></StackPanel></Border>
-            <Grid Grid.Row="2" Margin="0,0,0,12"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><ComboBox x:Name="DattoScriptKindBox" SelectedIndex="0" SelectionChanged="DattoScriptKind_Changed" MaxWidth="300" HorizontalAlignment="Left" MinWidth="240"><ComboBoxItem Content="Component launcher (Batch)"/><ComboBoxItem Content="PowerShell payload"/><ComboBoxItem Content="Install commands"/><ComboBoxItem Content="Detection"/><ComboBoxItem Content="Uninstall commands"/><ComboBoxItem Content="Setup instructions"/></ComboBox><Button Grid.Column="1" x:Name="DattoCopyButton" Content="Copy Preview" Click="CopyDattoScript_Click" IsEnabled="False" Margin="12,0,8,0"/><Button Grid.Column="2" x:Name="DattoExportButton" Content="Export Component Kit" Style="{StaticResource PrimaryButton}" Click="ExportDatto_Click" IsEnabled="False"/></Grid>
+            <WrapPanel Grid.Row="1" Margin="0,0,0,8">
+              <ComboBox x:Name="DattoScriptKindBox" SelectedIndex="0" SelectionChanged="DattoScriptKind_Changed" MinWidth="240" Margin="0,0,8,4"><ComboBoxItem Content="Component launcher (Batch)"/><ComboBoxItem Content="PowerShell payload"/><ComboBoxItem Content="Install commands"/><ComboBoxItem Content="Detection"/><ComboBoxItem Content="Uninstall commands"/><ComboBoxItem Content="Setup instructions"/></ComboBox>
+              <Button x:Name="DattoCopyButton" Content="Copy Preview" Click="CopyDattoScript_Click" IsEnabled="False" Margin="0,0,8,4"/>
+              <Button x:Name="DattoExportButton" Content="Export Component Kit" Style="{StaticResource PrimaryButton}" Click="ExportDatto_Click" IsEnabled="False" Margin="0,0,0,4"/>
+            </WrapPanel>
+            <Grid Grid.Row="2" Margin="0,0,0,12">
+              <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+              <TextBlock x:Name="DattoStatusText" Text="Select an installer to prepare a Datto component." TextWrapping="Wrap" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+              <Button Grid.Column="1" x:Name="DattoNextActionButton" Content="Open Sandbox" Visibility="Collapsed" Click="DattoNextAction_Click" Margin="12,0,0,0"/>
+            </Grid>
             <RichTextBox Grid.Row="3" x:Name="DattoScriptBox" IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas" FontSize="13" Background="{DynamicResource CodeBg}" BorderBrush="{DynamicResource Border}" Padding="12"><FlowDocument PagePadding="0" Background="{DynamicResource CodeBg}"/></RichTextBox>
           </Grid>
           </Grid>
@@ -613,26 +621,63 @@
           </StackPanel></ScrollViewer></Grid>
 
           <Grid x:Name="AboutPage" Visibility="Collapsed" Margin="34,28"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions><TextBlock Text="About" FontSize="30" FontWeight="Bold"/><ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,16,0,0"><StackPanel MaxWidth="620" HorizontalAlignment="Left">
-<Border Style="{StaticResource CardStyle}" Margin="0,0,0,14"><StackPanel Orientation="Horizontal"><Image Source="Assets/logo.png" Width="90" Height="90" Margin="0,0,20,0"/><StackPanel VerticalAlignment="Center"><TextBlock Text="Installer Analyzer for ImmyBot" FontSize="20" FontWeight="Bold"/><TextBlock x:Name="AboutVersionText" Foreground="{DynamicResource Muted}" FontSize="14" Margin="0,7,0,0"/><TextBlock Text="github.com/MicahTheMyers/InstallerAnalyzer" Foreground="{DynamicResource Link}" Margin="0,5,0,0"/></StackPanel></StackPanel></Border><Border x:Name="GitHubUpdateAbout" Style="{StaticResource CardStyle}"><StackPanel><TextBlock Text="Updates" FontSize="18" FontWeight="SemiBold"/><TextBlock x:Name="UpdateStatusText" Text="Click Check for Updates to query GitHub Releases." Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,8,0,14"/><StackPanel Orientation="Horizontal"><Button x:Name="CheckUpdateButton" Content="Check for Updates" Click="CheckForUpdates_Click" Margin="0,0,8,0"/><Button x:Name="InstallUpdateButton" Style="{StaticResource PrimaryButton}" Content="Download &amp; Install Update" Click="InstallUpdate_Click" IsEnabled="False"/></StackPanel><TextBlock x:Name="ReleaseNotesText" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,14,0,0" MaxHeight="220"/></StackPanel></Border></StackPanel></ScrollViewer></Grid>
+<Border Style="{StaticResource CardStyle}" Margin="0,0,0,14"><StackPanel Orientation="Horizontal"><Image Source="Assets/logo.png" Width="90" Height="90" Margin="0,0,20,0"/><StackPanel VerticalAlignment="Center"><TextBlock Text="Installer Analyzer for ImmyBot" FontSize="20" FontWeight="Bold"/><TextBlock x:Name="AboutVersionText" Foreground="{DynamicResource Muted}" FontSize="14" Margin="0,7,0,0"/><local:AiMessageText FormattedText="[GitHub repository](https://github.com/MicahTheMyers/InstallerAnalyzer)" Margin="0,5,0,0"/></StackPanel></StackPanel></Border><Border x:Name="GitHubUpdateAbout" Style="{StaticResource CardStyle}"><StackPanel><TextBlock Text="Updates" FontSize="18" FontWeight="SemiBold"/><TextBlock x:Name="UpdateStatusText" Text="Click Check for Updates to query GitHub Releases." Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,8,0,14"/><StackPanel Orientation="Horizontal"><Button x:Name="CheckUpdateButton" Content="Check for Updates" Click="CheckForUpdates_Click" Margin="0,0,8,0"/><Button x:Name="InstallUpdateButton" Style="{StaticResource PrimaryButton}" Content="Download &amp; Install Update" Click="InstallUpdate_Click" IsEnabled="False"/></StackPanel><local:AiMessageText x:Name="ReleaseNotesText" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,14,0,0"/></StackPanel></Border></StackPanel></ScrollViewer></Grid>
         </Grid>
       </Grid>
 
       <Border x:Name="AiAssistPanel" Grid.Column="1" Visibility="Collapsed" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="8" Margin="8,12,12,12" Padding="12">
         <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-          <StackPanel><TextBlock Text="AI Assist" FontSize="20" FontWeight="Bold"/><TextBlock Text="Read-only • Suggestions only" Foreground="{DynamicResource Link}" Margin="0,3,0,7"/><TextBlock x:Name="AiPrivacyText" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="11"/></StackPanel>
+          <StackPanel>
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Content="Hide" Click="HideAiAssist_Click" Padding="8,3" ToolTip="Hide AI Assist"/>
+              <TextBlock Text="AI Assist" FontSize="20" FontWeight="Bold" VerticalAlignment="Center"/>
+            </DockPanel>
+            <TextBlock Text="Read-only suggestions" Foreground="{DynamicResource Link}" Margin="0,3,0,7"/>
+            <TextBlock x:Name="AiPrivacyText" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="11"/>
+          </StackPanel>
           <StackPanel Grid.Row="1" Margin="0,8,0,8">
             <ComboBox x:Name="AiTestBox" DisplayMemberPath="Label" SelectionChanged="AiTest_Changed" ToolTip="Installer or run whose diagnostics will be included"/>
             <CheckBox x:Name="AiIncludeEditorCheck" Content="Include Sandbox editor script" IsEnabled="False" Click="AiIncludeEditor_Click" Margin="0,6,0,0"
                       ToolTipService.ShowOnDisabled="True" ToolTip="When checked, your selected provider receives the current redacted editor draft on Send or Explain. Use Preview diagnostics to review it."/>
             <StackPanel Orientation="Horizontal" Margin="0,6,0,0"><Button Content="Preview diagnostics" Click="AiPreview_Click" Padding="8,4" Margin="0,0,6,0"/><Button Content="Clear chat" Click="AiClear_Click" Padding="8,4"/></StackPanel>
           </StackPanel>
-          <ListBox x:Name="AiMessagesList" Grid.Row="2" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" Background="{DynamicResource InputBg}" BorderThickness="0" MinHeight="60"><ListBox.ItemTemplate><DataTemplate><StackPanel Margin="2,7"><TextBlock Text="{Binding Role}" Foreground="{DynamicResource Link}" FontWeight="Bold"/><local:AiMessageText Message="{Binding}" TextWrapping="Wrap" Margin="0,4,0,0"/></StackPanel></DataTemplate></ListBox.ItemTemplate></ListBox>
+          <ListBox x:Name="AiMessagesList" Grid.Row="2" HorizontalContentAlignment="Stretch"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                   ScrollViewer.CanContentScroll="True" VirtualizingPanel.ScrollUnit="Pixel"
+                   Background="{DynamicResource InputBg}" BorderThickness="0" MinHeight="60">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <StackPanel Margin="2,7">
+                  <TextBlock Text="{Binding Role}" Foreground="{DynamicResource Link}" FontWeight="Bold"/>
+                  <local:AiMessageText Message="{Binding}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
           <TextBox x:Name="AiQuestionBox" Grid.Row="3" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MaxLength="4000" Height="56" Margin="0,8,0,6" ToolTip="Ask about the selected installer or run. Ctrl+Enter sends." PreviewKeyDown="AiQuestion_KeyDown"/>
-          <Grid Grid.Row="4"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock x:Name="AiChatStatus" Text="Choose a test, then ask a question." TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0"/><Button x:Name="AiExplainButton" Grid.Column="1" Content="Explain" Click="AiExplain_Click" Padding="8,5" Margin="0,0,5,0"/><Button x:Name="AiSendButton" Grid.Column="2" Content="Send" Style="{StaticResource PrimaryButton}" Click="AiSend_Click" Padding="8,5" Margin="0,0,5,0"/><Button x:Name="AiCancelButton" Grid.Column="3" Content="Cancel" Click="AiCancel_Click" Padding="8,5" IsEnabled="False"/></Grid>
+          <StackPanel Grid.Row="4">
+            <TextBlock x:Name="AiChatStatus" Text="Choose an installer or run." TextWrapping="Wrap"
+                       Foreground="{DynamicResource Muted}" FontSize="11" Margin="0,0,0,6"/>
+            <WrapPanel HorizontalAlignment="Right">
+              <Button x:Name="AiExplainButton" Content="Explain" Click="AiExplain_Click" Padding="8,5" Margin="0,0,5,0"/>
+              <Button x:Name="AiSendButton" Content="Send" Style="{StaticResource PrimaryButton}" Click="AiSend_Click" Padding="8,5" Margin="0,0,5,0"/>
+              <Button x:Name="AiCancelButton" Content="Cancel" Click="AiCancel_Click" Padding="8,5" IsEnabled="False"/>
+            </WrapPanel>
+          </StackPanel>
         </Grid>
       </Border>
+      <Thumb x:Name="AiResizeHandle" Visibility="Collapsed" Panel.ZIndex="1" DragDelta="AiResizeHandle_DragDelta"
+             Background="{DynamicResource Border}" ToolTip="Drag to resize AI Assist" AutomationProperties.Name="Resize AI Assist">
+        <Thumb.Template>
+          <ControlTemplate TargetType="Thumb">
+            <Border Background="Transparent">
+              <Border Margin="2" Background="{TemplateBinding Background}" CornerRadius="2"/>
+            </Border>
+          </ControlTemplate>
+        </Thumb.Template>
+      </Thumb>
       </Grid>
-      <Grid Grid.Row="2" Background="{DynamicResource Sidebar}"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel Orientation="Horizontal" Margin="14,0" VerticalAlignment="Center"><TextBlock Text="●" Foreground="#35D07F" FontSize="14" Margin="0,0,7,0"/><TextBlock x:Name="StatusText" Text="Ready" Foreground="{DynamicResource Muted}"/></StackPanel><TextBlock Grid.Column="1" x:Name="FooterVersionText" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,0,14,0"/></Grid>
+      <Grid Grid.Row="2" Background="{DynamicResource Sidebar}"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel Orientation="Horizontal" Margin="14,0" VerticalAlignment="Center"><TextBlock Text="●" Foreground="#35D07F" FontSize="14" Margin="0,0,7,0"/><TextBlock x:Name="StatusText" Text="Ready" Foreground="{DynamicResource Muted}"/></StackPanel><Button Grid.Column="1" x:Name="ShowAiAssistButton" Content="Show AI Assist" Visibility="Collapsed" Click="ShowAiAssist_Click" Padding="8,3" Margin="0,3,0,3"/><TextBlock Grid.Column="2" x:Name="FooterVersionText" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,0,14,0"/></Grid>
     </Grid>
   </Border>
 </Window>

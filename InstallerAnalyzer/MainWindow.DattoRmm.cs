@@ -28,12 +28,16 @@ public partial class MainWindow
             try { _dattoScripts=DattoRmmDeploymentService.Generate(_result!, _selectedUninstallEntry!, _installAnalysis!, _issSession?.OutputFolder); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { reason=ex.Message; }
         }
-        DattoStatusText.Text = reason ?? (DattoRmmDeploymentService.RequiresPreinstalledNetFx3(_installAnalysis)
+        DattoStatusText.Text = _result is null ? "Select an installer to prepare a Datto component." : reason ?? (DattoRmmDeploymentService.RequiresPreinstalledNetFx3(_installAnalysis)
             ? "Ready to export. The Install job requires .NET Framework 3.5 on each target device."
             : "Sandbox-validated package ready to export. Datto RMM tenant execution has not been verified.");
+        DattoNextActionButton.Content = _result is null ? "Open Analyze" : "Open Sandbox";
+        DattoNextActionButton.Visibility = _result is null || !LifecycleValidationService.IsComplete(_installAnalysis)
+            ? Visibility.Visible : Visibility.Collapsed;
         DattoExportButton.IsEnabled = _dattoScripts is not null && !_dattoExportBusy;
         DattoCopyButton.IsEnabled = _dattoScripts is not null;
-        var script = _dattoScripts is null ? "# " + reason : DattoScriptKindBox.SelectedIndex switch
+        DattoScriptKindBox.IsEnabled = _dattoScripts is not null;
+        var script = _dattoScripts is null ? "" : DattoScriptKindBox.SelectedIndex switch
         {
             1 => _dattoScripts.Component,
             2 => _dattoScripts.Install,
@@ -43,6 +47,12 @@ public partial class MainWindow
             _ => _dattoScripts.Launcher
         };
         SetHighlightedScript(DattoScriptBox, script);
+    }
+
+    private void DattoNextAction_Click(object sender, RoutedEventArgs e)
+    {
+        if (_result is null) ShowPage(AnalyzePage);
+        else SandboxNav_Click(sender, e);
     }
 
     private void CopyDattoScript_Click(object sender, RoutedEventArgs e) => CopyRichText(DattoScriptBox);

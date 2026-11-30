@@ -211,8 +211,13 @@ public sealed class AiChatService
             using var json = JsonDocument.Parse(buffer.ToArray());
             var root = json.RootElement;
             var text = new StringBuilder();
+            var outputLimitReached = false;
+            static string? ReadString(JsonElement item, string property) =>
+                item.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
             if (openAi && root.TryGetProperty("output", out var output))
             {
+                outputLimitReached = root.TryGetProperty("incomplete_details", out var details) &&
+                    details.ValueKind == JsonValueKind.Object && ReadString(details, "reason") == "max_output_tokens";
                 foreach (var item in output.EnumerateArray())
                 {
                     if (item.TryGetProperty("type", out var type) && type.GetString() is not ("message" or "reasoning"))
@@ -224,8 +229,10 @@ public sealed class AiChatService
             }
             else if (claude && root.TryGetProperty("content", out var blocks))
             {
-                if (root.TryGetProperty("stop_reason", out var stop) && stop.GetString() is "tool_use" or "pause_turn")
+                var stop = ReadString(root, "stop_reason");
+                if (stop is "tool_use" or "pause_turn")
                     throw new InvalidOperationException("The provider requested an unsupported action. AI Assist supports text replies only.");
+                outputLimitReached = stop is "max_tokens" or "model_context_window_exceeded";
                 foreach (var block in blocks.EnumerateArray())
                 {
                     if (!block.TryGetProperty("type", out var type) || type.GetString() != "text")
@@ -239,21 +246,28 @@ public sealed class AiChatService
                 var choice = choices[0];
                 if (choice.ValueKind != JsonValueKind.Object || !choice.TryGetProperty("message", out var reply) || reply.ValueKind != JsonValueKind.Object)
                     throw new InvalidOperationException("Hatz AI returned an unexpected response format.");
-                if ((choice.TryGetProperty("finish_reason", out var reason) && reason.ValueKind == JsonValueKind.String && reason.GetString() is "tool_calls" or "function_call") ||
+                var finishReason = ReadString(choice, "finish_reason");
+                if ((finishReason is "tool_calls" or "function_call") ||
                     (reply.TryGetProperty("tool_calls", out var calls) && calls.ValueKind != JsonValueKind.Null && (calls.ValueKind != JsonValueKind.Array || calls.GetArrayLength() > 0)) ||
                     (reply.TryGetProperty("function_call", out var function) && function.ValueKind != JsonValueKind.Null))
                     throw new InvalidOperationException("The provider requested an unsupported action. AI Assist supports text replies only.");
+                outputLimitReached = finishReason == "length";
                 if (reply.TryGetProperty("content", out var value) && value.ValueKind == JsonValueKind.String) text.Append(value.GetString());
             }
             else if (local && root.TryGetProperty("message", out var message))
             {
                 if (message.TryGetProperty("tool_calls", out var calls) && calls.GetArrayLength() > 0)
                     throw new InvalidOperationException("The provider requested an unsupported action. AI Assist supports text replies only.");
+                outputLimitReached = ReadString(root, "done_reason") == "length";
                 if (message.TryGetProperty("content", out var value)) text.Append(value.GetString());
             }
-            if (string.IsNullOrWhiteSpace(text.ToString())) throw new InvalidOperationException("The AI provider returned no answer text. Check the model or try a shorter question.");
-            var answer = AiDiagnosticContext.Redact(text.ToString().Trim());
-            return answer.Length <= 16000 ? answer : answer[..16000] + "\n[Answer shortened to the display limit.]";
+            var answer = text.ToString().Trim();
+            if (answer.Length == 0)
+                throw new InvalidOperationException(outputLimitReached
+                    ? "The AI provider reached its output limit before returning an answer. Try a narrower question."
+                    : "The AI provider returned no answer text. Check the model or try a shorter question.");
+            answer = AiDiagnosticContext.Redact(answer);
+            return outputLimitReached ? answer + "\n\n[The AI provider reached its output limit. Ask for the remaining details in smaller sections.]" : answer;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { throw new InvalidOperationException("The AI request exceeded its configured timeout. Test execution was not affected."); }
         catch (HttpRequestException) { throw new InvalidOperationException("Could not reach the AI provider. Check the connection or start your local Ollama server."); }

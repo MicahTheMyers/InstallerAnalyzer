@@ -2055,19 +2055,19 @@ public partial class MainWindow : Window
             if (latest is null)
             {
                 UpdateStatusText.Text = "No published releases exist yet. v0.9.2 can still be used as the first GitHub release.";
-                ReleaseNotesText.Text = "";
+                ReleaseNotesText.FormattedText = "";
             }
             else if (_availableUpdate is null)
             {
                 UpdateStatusText.Text = $"You're up to date. Installed: {UpdateService.CurrentVersion.ToString(3)}  •  Latest: {latest.Version}";
-                ReleaseNotesText.Text = latest.ReleaseNotes;
+                ReleaseNotesText.FormattedText = latest.ReleaseNotes;
             }
             else
             {
                 UpdateStatusText.Text = _availableUpdate.InstallerAsset is null
                     ? $"Version {_availableUpdate.Version} is available, but the release does not contain {UpdateService.InstallerAssetName}."
                     : $"Update available: {UpdateService.CurrentVersion.ToString(3)} → {_availableUpdate.Version}";
-                ReleaseNotesText.Text = _availableUpdate.ReleaseNotes;
+                ReleaseNotesText.FormattedText = _availableUpdate.ReleaseNotes;
                 if (interactive && _availableUpdate.InstallerAsset is not null)
                     MessageBox.Show($"Installer Analyzer {_availableUpdate.Version} is available.\n\nUse Download & Install Update to install it.", "Update available", MessageBoxButton.OK, MessageBoxImage.Information);
             }
