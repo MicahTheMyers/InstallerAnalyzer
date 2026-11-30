@@ -32,6 +32,8 @@ public partial class MainWindow : Window
 {
     private readonly InstallerDetector _detector = new();
     private int _analysisRequestId;
+    private int _aboutVersionClicks;
+    private bool _hackerThemeUnlocked;
     private bool _analysisBusy;
     private bool _testModeRunning;
     private bool _sandboxStarting, _sandboxStopping, _stopSandboxRequested;
@@ -85,10 +87,36 @@ public partial class MainWindow : Window
     internal static string? SettingsPathOverride { get; set; }
     private string SettingsPath => SettingsPathOverride ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "InstallerAnalyzer", "settings.json");
 
+    private bool RegisterAboutVersionClick()
+    {
+        if (++_aboutVersionClicks < 10)
+            return false;
+
+        _aboutVersionClicks = 0;
+        return true;
+    }
+
+    private void AboutVersion_Click(object sender, RoutedEventArgs e)
+    {
+        if (RegisterAboutVersionClick())
+            new PackageTrailWindow(this).ShowDialog();
+    }
+
+    internal bool TryUnlockHackerTheme(int packagesCollected)
+    {
+        if (_hackerThemeUnlocked || packagesCollected < 25)
+            return false;
+
+        _hackerThemeUnlocked = true;
+        HackerThemeRadio.Visibility = Visibility.Visible;
+        SaveAppSettings();
+        return true;
+    }
+
     public MainWindow()
     {
         InitializeComponent();
-        AboutVersionText.Text = "Version " + UpdateService.CurrentDisplayVersion;
+        AboutVersionText.Content = "Version " + UpdateService.CurrentDisplayVersion;
         FooterVersionText.Text = "v" + UpdateService.CurrentDisplayVersion;
         InitializeWindowBounds();
         var workArea = SystemParameters.WorkArea;
@@ -1789,12 +1817,14 @@ public partial class MainWindow : Window
         SandboxWindowEmbedder.BringToFront(_sandboxWindow);
     }
 
-    private sealed class AppSettings { public TimeoutSettings? Timeouts { get; set; } public bool NavigationOnRight { get; set; } public bool SandboxInstallerCompatibility { get; set; } = false; public bool PrepareNetFx3 { get; set; } = false; public bool EnableAiAssist { get; set; } = false; public string AiProvider { get; set; } = "OpenAI"; public string AiOpenAiModel { get; set; } = ""; public string AiOllamaModel { get; set; } = ""; public string AiClaudeModel { get; set; } = ""; public string AiHatzModel { get; set; } = "auto"; public string AiLocalServer { get; set; } = "http://127.0.0.1:11434"; public string SandboxDisplayMode { get; set; } = "Separate"; public bool AutoCloseSandbox { get; set; } = true; public bool AutomaticallyCheckForUpdates { get; set; } = true; public bool BlockBundledMcAfee { get; set; } = true; public bool EnableTestMode { get; set; } = false; public string CustomThemeColor { get; set; } = "#182438"; public string CustomAccentColor { get; set; } = "#3B82F6"; public string Theme { get; set; } = "Dark"; public string AccentColor { get; set; } = "Blue"; }
+    private sealed class AppSettings { public TimeoutSettings? Timeouts { get; set; } public bool NavigationOnRight { get; set; } public bool SandboxInstallerCompatibility { get; set; } = false; public bool PrepareNetFx3 { get; set; } = false; public bool EnableAiAssist { get; set; } = false; public string AiProvider { get; set; } = "OpenAI"; public string AiOpenAiModel { get; set; } = ""; public string AiOllamaModel { get; set; } = ""; public string AiClaudeModel { get; set; } = ""; public string AiHatzModel { get; set; } = "auto"; public string AiLocalServer { get; set; } = "http://127.0.0.1:11434"; public string SandboxDisplayMode { get; set; } = "Separate"; public bool AutoCloseSandbox { get; set; } = true; public bool AutomaticallyCheckForUpdates { get; set; } = true; public bool BlockBundledMcAfee { get; set; } = true; public bool EnableTestMode { get; set; } = false; public string CustomThemeColor { get; set; } = "#182438"; public string CustomAccentColor { get; set; } = "#3B82F6"; public bool HackerThemeUnlocked { get; set; } public string Theme { get; set; } = "Dark"; public string AccentColor { get; set; } = "Blue"; }
     private void LoadAppSettings()
     {
         try
         {
             var settings = File.Exists(SettingsPath) ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(SettingsPath)) : null;
+            _hackerThemeUnlocked = settings?.HackerThemeUnlocked == true;
+            HackerThemeRadio.Visibility = _hackerThemeUnlocked ? Visibility.Visible : Visibility.Collapsed;
             LoadTimeoutSettings(settings?.Timeouts);
             NavigationSideBox.SelectedIndex = settings?.NavigationOnRight == true ? 1 : 0;
             ApplyNavigationSide();
@@ -1815,7 +1845,7 @@ public partial class MainWindow : Window
             AiLocalServerBox.Text = settings?.AiLocalServer ?? "http://127.0.0.1:11434";
             AiKeyStatus.Text = "Enter a key to save it, or use INSTALLERANALYZER_OPENAI_API_KEY. Existing protected keys are used automatically.";
             if (TestFolderText is not null) TestFolderText.Text = TestInstallerFolder;
-            if (string.Equals(settings?.Theme, "Light", StringComparison.OrdinalIgnoreCase)) LightThemeRadio.IsChecked = true; else if (string.Equals(settings?.Theme, "SuperDark", StringComparison.OrdinalIgnoreCase)) SuperDarkThemeRadio.IsChecked = true; else if (string.Equals(settings?.Theme, "Purple", StringComparison.OrdinalIgnoreCase)) PurpleThemeRadio.IsChecked = true; else if (string.Equals(settings?.Theme, "Hacker", StringComparison.OrdinalIgnoreCase)) HackerThemeRadio.IsChecked = true; else DarkThemeRadio.IsChecked = true;
+            if (string.Equals(settings?.Theme, "Light", StringComparison.OrdinalIgnoreCase)) LightThemeRadio.IsChecked = true; else if (string.Equals(settings?.Theme, "SuperDark", StringComparison.OrdinalIgnoreCase)) SuperDarkThemeRadio.IsChecked = true; else if (string.Equals(settings?.Theme, "Purple", StringComparison.OrdinalIgnoreCase)) PurpleThemeRadio.IsChecked = true; else if (_hackerThemeUnlocked && string.Equals(settings?.Theme, "Hacker", StringComparison.OrdinalIgnoreCase)) HackerThemeRadio.IsChecked = true; else DarkThemeRadio.IsChecked = true;
             _customThemeColor = ValidColor(settings?.CustomThemeColor, "#182438"); _customAccentColor = ValidColor(settings?.CustomAccentColor, "#3B82F6");
             CustomThemeRadio.IsChecked = settings?.Theme == "Custom"; CustomAccentRadio.IsChecked = settings?.AccentColor == "Custom";
             var accent = settings?.AccentColor ?? "Blue";
@@ -1837,7 +1867,7 @@ public partial class MainWindow : Window
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
-            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new AppSettings { Timeouts = ReadTimeoutSettings(), NavigationOnRight = NavigationSideBox.SelectedIndex == 1, SandboxInstallerCompatibility = SandboxCompatibilityCheck.IsChecked == true, PrepareNetFx3 = PrepareNetFx3Check.IsChecked == true, SandboxDisplayMode = UseIntegratedViewer ? "Integrated" : "Separate", AutoCloseSandbox = AutoCloseSandboxToggle.IsChecked == true, AutomaticallyCheckForUpdates = AutoUpdateToggle.IsChecked == true, BlockBundledMcAfee = BlockBundledMcAfeeToggle.IsChecked == true, EnableTestMode = EnableTestModeToggle.IsChecked == true, EnableAiAssist = AiIsEnabled, AiProvider = SelectedAiProvider, AiOpenAiModel = _aiOpenAiModel, AiOllamaModel = _aiOllamaModel, AiClaudeModel = _aiClaudeModel, AiHatzModel = _aiHatzModel, AiLocalServer = AiLocalServerBox.Text.Trim(), CustomThemeColor = _customThemeColor, CustomAccentColor = _customAccentColor, Theme = CustomThemeRadio.IsChecked == true ? "Custom" : LightThemeRadio.IsChecked == true ? "Light" : SuperDarkThemeRadio.IsChecked == true ? "SuperDark" : PurpleThemeRadio.IsChecked == true ? "Purple" : HackerThemeRadio.IsChecked == true ? "Hacker" : "Dark", AccentColor = CustomAccentRadio.IsChecked == true ? "Custom" : PurpleAccentRadio.IsChecked == true ? "Purple" : TealAccentRadio.IsChecked == true ? "Teal" : OrangeAccentRadio.IsChecked == true ? "Orange" : RedAccentRadio.IsChecked == true ? "Red" : GreenAccentRadio.IsChecked == true ? "Green" : PinkAccentRadio.IsChecked == true ? "Pink" : GoldAccentRadio.IsChecked == true ? "Gold" : "Blue" }, new JsonSerializerOptions { WriteIndented = true }));
+            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new AppSettings { Timeouts = ReadTimeoutSettings(), NavigationOnRight = NavigationSideBox.SelectedIndex == 1, SandboxInstallerCompatibility = SandboxCompatibilityCheck.IsChecked == true, PrepareNetFx3 = PrepareNetFx3Check.IsChecked == true, SandboxDisplayMode = UseIntegratedViewer ? "Integrated" : "Separate", AutoCloseSandbox = AutoCloseSandboxToggle.IsChecked == true, AutomaticallyCheckForUpdates = AutoUpdateToggle.IsChecked == true, BlockBundledMcAfee = BlockBundledMcAfeeToggle.IsChecked == true, EnableTestMode = EnableTestModeToggle.IsChecked == true, EnableAiAssist = AiIsEnabled, AiProvider = SelectedAiProvider, AiOpenAiModel = _aiOpenAiModel, AiOllamaModel = _aiOllamaModel, AiClaudeModel = _aiClaudeModel, AiHatzModel = _aiHatzModel, AiLocalServer = AiLocalServerBox.Text.Trim(), CustomThemeColor = _customThemeColor, CustomAccentColor = _customAccentColor, HackerThemeUnlocked = _hackerThemeUnlocked, Theme = CustomThemeRadio.IsChecked == true ? "Custom" : LightThemeRadio.IsChecked == true ? "Light" : SuperDarkThemeRadio.IsChecked == true ? "SuperDark" : PurpleThemeRadio.IsChecked == true ? "Purple" : HackerThemeRadio.IsChecked == true ? "Hacker" : "Dark", AccentColor = CustomAccentRadio.IsChecked == true ? "Custom" : PurpleAccentRadio.IsChecked == true ? "Purple" : TealAccentRadio.IsChecked == true ? "Teal" : OrangeAccentRadio.IsChecked == true ? "Orange" : RedAccentRadio.IsChecked == true ? "Red" : GreenAccentRadio.IsChecked == true ? "Green" : PinkAccentRadio.IsChecked == true ? "Pink" : GoldAccentRadio.IsChecked == true ? "Gold" : "Blue" }, new JsonSerializerOptions { WriteIndented = true }));
         }
         catch { }
     }
@@ -1894,7 +1924,7 @@ public partial class MainWindow : Window
         var light = LightThemeRadio.IsChecked == true;
         var superDarkTheme = SuperDarkThemeRadio.IsChecked == true;
         var purpleTheme = PurpleThemeRadio.IsChecked == true;
-        var hackerTheme = HackerThemeRadio.IsChecked == true;
+        var hackerTheme = _hackerThemeUnlocked && HackerThemeRadio.IsChecked == true;
 
         if (hackerTheme)
         {

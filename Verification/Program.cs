@@ -207,7 +207,68 @@ internal static class Program
             var app = new Application();
             typeof(AnalysisHistoryService).GetField("TestFolder", BindingFlags.Static | BindingFlags.NonPublic)!.SetValue(null, Path.Combine(root, "analysis-history"));
             SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext(app.Dispatcher));
+            File.WriteAllText(Path.Combine(root, "ui-settings.json"), """{"Theme":"Hacker"}""");
             var window = new MainWindow();
+            var versionClick = typeof(MainWindow).GetMethod("RegisterAboutVersionClick", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            bool OpenGameOnClick() => (bool)versionClick.Invoke(window, null)!;
+            for (var round = 0; round < 2; round++)
+            {
+                Check(Enumerable.Range(0, 9).All(_ => !OpenGameOnClick()) && OpenGameOnClick(),
+                    "About version opens Package Trail on the tenth click and resets the count");
+            }
+
+            var gameType = typeof(MainWindow).Assembly.GetType("InstallerAnalyzer.PackageTrailWindow", throwOnError: true)!;
+            new System.Windows.Interop.WindowInteropHelper(window).EnsureHandle();
+            var game = (Window)Activator.CreateInstance(gameType, window)!;
+            const BindingFlags gameMembers = BindingFlags.Instance | BindingFlags.NonPublic;
+            void PlayAction(string name) => gameType.GetMethod(name, gameMembers)!.Invoke(game, null);
+            var package = gameType.GetField("_package", gameMembers)!;
+            var trail = (List<(int X, int Y)>)gameType.GetField("_trail", gameMembers)!.GetValue(game)!;
+            var state = gameType.GetField("_state", gameMembers)!;
+            package.SetValue(game, (trail[0].X + 1, trail[0].Y));
+            PlayAction("Advance");
+            Check(trail.Count == 3, "Package Trail waits for the player to start");
+            PlayAction("TogglePlay");
+            PlayAction("Advance");
+            Check(trail.Count == 4 && !trail.Contains(((int, int))package.GetValue(game)!),
+                "Package Trail grows and places the next package in a free cell");
+            PlayAction("TogglePlay");
+            var pausedHead = trail[0];
+            PlayAction("Advance");
+            Check(trail[0] == pausedHead, "Package Trail pauses movement");
+            PlayAction("TogglePlay");
+            for (var tick = 0; tick < 18; tick++)
+                PlayAction("Advance");
+            Check(state.GetValue(game)!.ToString() == "Lost", "Package Trail ends when the trail hits the wall");
+            PlayAction("TogglePlay");
+            Check(trail.Count == 3 && state.GetValue(game)!.ToString() == "Running", "Package Trail starts a fresh game after a loss");
+            RadioButton ThemeRadio(MainWindow owner, string name) => (RadioButton)typeof(MainWindow)
+                .GetField(name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!.GetValue(owner)!;
+            var hackerTheme = ThemeRadio(window, "HackerThemeRadio");
+            Check(hackerTheme.Visibility == Visibility.Collapsed && ThemeRadio(window, "DarkThemeRadio").IsChecked == true,
+                "Hacker stays hidden for legacy settings without an earned unlock");
+
+            var nextDirection = gameType.GetField("_nextDirection", gameMembers)!;
+            var steps = Enumerable.Repeat((X: 1, Y: 0), 8)
+                .Concat(Enumerable.Repeat((X: 0, Y: 1), 7))
+                .Concat(Enumerable.Repeat((X: -1, Y: 0), 10));
+            foreach (var step in steps)
+            {
+                package.SetValue(game, (trail[0].X + step.X, trail[0].Y + step.Y));
+                nextDirection.SetValue(game, step);
+                PlayAction("Advance");
+                if (trail.Count == 27)
+                    Check(hackerTheme.Visibility == Visibility.Collapsed, "Hacker stays hidden at 24 packages");
+            }
+            var unlockNotice = (TextBlock)gameType.GetField("UnlockNotice", gameMembers)!.GetValue(game)!;
+            Check(trail.Count == 28 && hackerTheme.Visibility == Visibility.Visible &&
+                  unlockNotice.Visibility == Visibility.Visible && hackerTheme.IsChecked != true,
+                "Collecting the 25th package unlocks Hacker without activating it");
+            game.Close();
+            var reopenedWindow = new MainWindow();
+            Check(ThemeRadio(reopenedWindow, "HackerThemeRadio").Visibility == Visibility.Visible,
+                "Hacker unlock persists when the app reopens");
+            reopenedWindow.Close();
             T Field<T>(string name) => (T)typeof(MainWindow).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!.GetValue(window)!;
             void Invoke(string name, params object[] values) => typeof(MainWindow).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, values);
             var testPage = Field<Grid>("TestModePage");
