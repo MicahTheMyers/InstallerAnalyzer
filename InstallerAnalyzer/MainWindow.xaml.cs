@@ -3,7 +3,6 @@ using Microsoft.Win32;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Text.RegularExpressions;
@@ -77,7 +76,6 @@ public partial class MainWindow : Window
     private InstallAnalysis? _dashboardImmyProof;
     private UninstallEntry? _dashboardImmyEntry;
     private (string Path, long Length, long Modified, long Created)? _logoPreviewStamp;
-    private readonly Dictionary<RichTextBox, (string Script, Color Text, Color Background, FlowDocument Document)> _highlightedScripts = new();
     private readonly ObservableCollection<string> _testResults = new();
     private CancellationTokenSource? _testModeCts;
     internal static string? TestModeDirectoryOverride { get; set; }
@@ -827,6 +825,8 @@ public partial class MainWindow : Window
         }.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => NormalizeName(x!)).Distinct().ToArray();
 
         return entries
+            .Where(e => _installAnalysis?.DiscoverySucceeded != false || !LooksLikeRuntime(NormalizeName(e.DisplayName ?? "")) ||
+                expectedNames.Any(expected => NormalizeName(e.DisplayName ?? "").Contains(expected)))
             .Select(e => new { Entry = e, Score = ScoreEntry(e, expectedNames) })
             .OrderByDescending(x => x.Score)
             .ThenByDescending(x => !string.IsNullOrWhiteSpace(x.Entry.DisplayVersion))
@@ -851,12 +851,15 @@ public partial class MainWindow : Window
 
         // Prerequisite runtimes are commonly installed alongside the primary application.
         // Penalize them unless the installer itself appears to be that runtime.
-        var dependencyLike = name.Contains("microsoftvisualc") || name.Contains("redistributable") || name.Contains("runtime");
+        var dependencyLike = LooksLikeRuntime(name);
         var expectedDependency = expectedNames.Any(x => x.Contains("visualc") || x.Contains("redistributable") || x.Contains("runtime"));
         if (dependencyLike && !expectedDependency) score -= 50;
 
         return score;
     }
+
+    private static bool LooksLikeRuntime(string normalizedName)
+        => normalizedName.Contains("microsoftvisualc") || normalizedName.Contains("redistributable") || normalizedName.Contains("runtime");
 
     private static string NormalizeName(string value)
         => new(value.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
@@ -1003,7 +1006,7 @@ public partial class MainWindow : Window
         var stage = _liveWorkflowStage ?? string.Empty;
         var lowerStage = stage.ToLowerInvariant();
         var hasSession = _issSession is not null;
-        var hasPrimary = _selectedUninstallEntry is not null || !string.IsNullOrWhiteSpace(_liveLifecycleProof?.PrimaryKey) || (_installAnalysis?.NewUninstallEntries?.Count ?? 0) > 0;
+        var hasPrimary = _selectedUninstallEntry is not null || !string.IsNullOrWhiteSpace(_liveLifecycleProof?.PrimaryKey);
         var hasCandidates = ((_analysisLoaded ? _installAnalysis : _liveLifecycleProof)?.CleanBaselineVerified == true && ((_analysisLoaded ? _installAnalysis : _liveLifecycleProof)?.SilentStrategyCandidates?.Count ?? 0) > 0) || lowerStage.Contains("candidate state");
         var liveProof = _analysisLoaded ? _installAnalysis : _liveLifecycleProof;
         var reinstallValidated = LifecycleValidationService.InstallPassed(liveProof);
@@ -1098,18 +1101,11 @@ public partial class MainWindow : Window
         }
         SandboxFilesList.ItemsSource = files;
 
-        if (_selectedUninstallEntry is null)
-        {
-            SandboxPrimaryText.Text = "No primary application identified yet.";
-            SandboxDependencyList.ItemsSource = null;
-        }
-        else
-        {
-            SandboxPrimaryText.Text = $"{_selectedUninstallEntry.DisplayName} {_selectedUninstallEntry.DisplayVersion}  •  {_selectedUninstallEntry.Publisher}".Trim();
-            SandboxDependencyList.ItemsSource = (_installAnalysis?.NewUninstallEntries ?? new List<UninstallEntry>())
-                .Where(x => !ReferenceEquals(x, _selectedUninstallEntry))
-                .Select(x => $"{x.DisplayName} {x.DisplayVersion}".Trim()).ToList();
-        }
+        SandboxPrimaryText.Text = _selectedUninstallEntry is { } primary
+            ? $"{primary.DisplayName} {primary.DisplayVersion}  •  {primary.Publisher}".Trim()
+            : "No primary application identified yet.";
+        SandboxDependencyList.ItemsSource = _installAnalysis?.NewUninstallEntries?.Where(entry => !ReferenceEquals(entry, _selectedUninstallEntry))
+            .Select(entry => $"{entry.DisplayName} {entry.DisplayVersion}".Trim()).ToList();
 
         var confidence = DeploymentConfidenceService.Calculate(_result, _installAnalysis, _selectedUninstallEntry);
         var ready = _installAnalysis?.ComponentDeployment is null && !VirtualBoxReducedProfile.IsProfile(_installAnalysis) && _installerPath is not null && confidence.Score == 100 &&
@@ -1299,12 +1295,12 @@ public partial class MainWindow : Window
             MessageBox.Show(this, ex.Message, "Save application logo", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
-    private void CopyImmyInstall_Click(object sender, RoutedEventArgs e) => CopyRichText(ImmyInstallBox);
-    private void CopyImmyDetection_Click(object sender, RoutedEventArgs e) => CopyRichText(ImmyDetectionBox);
-    private void CopyImmyUninstall_Click(object sender, RoutedEventArgs e) => CopyRichText(ImmyUninstallBox);
-    private static void CopyRichText(RichTextBox box)
+    private void CopyImmyInstall_Click(object sender, RoutedEventArgs e) => CopyScript(ImmyInstallBox);
+    private void CopyImmyDetection_Click(object sender, RoutedEventArgs e) => CopyScript(ImmyDetectionBox);
+    private void CopyImmyUninstall_Click(object sender, RoutedEventArgs e) => CopyScript(ImmyUninstallBox);
+    private static void CopyScript(ScriptTextEditor box)
     {
-        var text = new TextRange(box.Document.ContentStart, box.Document.ContentEnd).Text.TrimEnd('\r', '\n');
+        var text = box.Text.TrimEnd('\r', '\n');
         if (!string.IsNullOrWhiteSpace(text)) Clipboard.SetText(text);
     }
 
@@ -2131,32 +2127,10 @@ public partial class MainWindow : Window
         }
     }
 
-    private void SetHighlightedScript(RichTextBox target, string script)
+    private static void SetHighlightedScript(ScriptTextEditor target, string script)
     {
-        var textColor = ((SolidColorBrush)Resources["Text"]).Color;
-        var backgroundColor = ((SolidColorBrush)Resources["CodeBg"]).Color;
-        if (_highlightedScripts.TryGetValue(target, out var cached) && cached.Script == script &&
-            cached.Text == textColor && cached.Background == backgroundColor && ReferenceEquals(cached.Document, target.Document)) return;
-        var doc = new FlowDocument { PagePadding = new Thickness(0), Background = (Brush)Resources["CodeBg"], FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 13 };
-        var paragraph = new Paragraph { Margin = new Thickness(0), LineHeight = 19 };
-        doc.Blocks.Add(paragraph);
-
-        var tokenPattern = new Regex(@"(?<comment>#[^\r\n]*)|(?<string>""(?:`""|[^""])*"")|(?<variable>\$[A-Za-z_][A-Za-z0-9_:.]*)|(?<keyword>\b(?:if|else|elseif|switch|default|throw|foreach|for|while|return|param|function|try|catch|finally)\b)|(?<command>\b(?:Write-Host|Start-Process|Test-Path|Join-Path|Set-Location|Copy-Item|New-Item|Remove-Item)\b)|(?<number>\b\d+\b)", RegexOptions.IgnoreCase);
-        int pos = 0;
-        foreach (Match m in tokenPattern.Matches(script))
-        {
-            if (m.Index > pos) paragraph.Inlines.Add(new Run(script.Substring(pos, m.Index - pos)) { Foreground = (Brush)Resources["Text"] });
-            string color = m.Groups["comment"].Success ? "#6A9955" :
-                           m.Groups["string"].Success ? "#FF8C5A" :
-                           m.Groups["variable"].Success ? "#4FC1FF" :
-                           m.Groups["keyword"].Success ? "#D670D6" :
-                           m.Groups["command"].Success ? "#FFD75F" : "#B5CEA8";
-            paragraph.Inlines.Add(new Run(m.Value) { Foreground = BrushFrom(color), FontWeight = m.Groups["keyword"].Success ? FontWeights.SemiBold : FontWeights.Normal });
-            pos = m.Index + m.Length;
-        }
-        if (pos < script.Length) paragraph.Inlines.Add(new Run(script.Substring(pos)) { Foreground = (Brush)Resources["Text"] });
-        target.Document = doc;
-        _highlightedScripts[target] = (script, textColor, backgroundColor, doc);
+        if (target.Text != script)
+            target.Text = script;
     }
 
     private static SolidColorBrush BrushFrom(string hex) => new((Color)ColorConverter.ConvertFromString(hex));

@@ -81,7 +81,7 @@ internal static class NormalRunAiChecks
             var selected = Field<ComboBox>("AiTestBox").SelectedItem!;
             var include = Field<CheckBox>("AiIncludeEditorCheck");
             check(include.IsEnabled && include.IsChecked == true &&
-                  (string?)Invoke("GetAiEditorScript", selected) == Field<TextBox>("SandboxScriptEditor").Text,
+                  (string?)Invoke("GetAiEditorScript", selected) == Field<ScriptTextEditor>("SandboxScriptEditor").Text,
                 "Editor sharing defaults on for the current installer and reads the entire draft");
             include.IsChecked = false;
             Invoke("AiIncludeEditor_Click", include, new RoutedEventArgs());

@@ -38,25 +38,27 @@ internal static class PerformanceChecks
             Get<TextBox>("ArgumentsBox").Text = "/S";
             var logo = Path.Combine(folder, "logo.png"); File.Copy(Path.Combine(root, "logos", "native-logo.png"), logo);
             Set("_logoPath", logo); Invoke("UpdateSandboxDashboard"); Invoke("SaveHistorySnapshot");
-            var document = Get<RichTextBox>("ImmyInstallBox").Document;
+            var scriptEditor = Get<ScriptTextEditor>("ImmyInstallBox");
+            var document = scriptEditor.Document.Version;
             var image = Get<Image>("ImmyLogoImage").Source;
             var historyPath = Path.Combine(root, "analysis-history", "history.json");
             var historyBefore = File.ReadAllText(historyPath);
             var clock = Stopwatch.StartNew();
             for (var i = 0; i < 100; i++) Invoke("UpdateSandboxDashboard");
             var unchangedMs = clock.Elapsed.TotalMilliseconds;
-            check(ReferenceEquals(document, Get<RichTextBox>("ImmyInstallBox").Document), "Unchanged dashboard refreshes retain the highlighted script document");
+            check(ReferenceEquals(document, scriptEditor.Document.Version), "Unchanged dashboard refreshes retain the highlighted script document");
             check(ReferenceEquals(image, Get<Image>("ImmyLogoImage").Source), "Unchanged dashboard refreshes retain the decoded logo");
             check(File.ReadAllText(historyPath) == historyBefore, "One hundred presentation refreshes do not rewrite analysis history");
             Invoke("UpdateImmyBotPage");
-            check(ReferenceEquals(document, Get<RichTextBox>("ImmyInstallBox").Document), "Explicit script refresh also reuses unchanged highlighting");
+            check(ReferenceEquals(document, scriptEditor.Document.Version), "Explicit script refresh also reuses unchanged highlighting");
             Get<TextBox>("ArgumentsBox").Text = "/S /changed"; Invoke("UpdateImmyBotPage");
-            check(!ReferenceEquals(document, Get<RichTextBox>("ImmyInstallBox").Document), "Changed script arguments invalidate highlighting");
-            var changedDocument = Get<RichTextBox>("ImmyInstallBox").Document;
-            var brush = window.Resources["Text"];
-            window.Resources["Text"] = new SolidColorBrush(Colors.Magenta); Invoke("UpdateImmyBotPage");
-            check(!ReferenceEquals(changedDocument, Get<RichTextBox>("ImmyInstallBox").Document), "Theme text color changes invalidate cached highlighting");
-            window.Resources["Text"] = brush;
+            check(!ReferenceEquals(document, scriptEditor.Document.Version), "Changed script arguments invalidate highlighting");
+            var changedDocument = scriptEditor.Document.Version;
+            var previousHighlighting = scriptEditor.SyntaxHighlighting;
+            var brush = window.Resources["CodeBg"];
+            window.Resources["CodeBg"] = new SolidColorBrush(Colors.White); Invoke("UpdateImmyBotPage");
+            check(ReferenceEquals(changedDocument, scriptEditor.Document.Version) && !ReferenceEquals(previousHighlighting, scriptEditor.SyntaxHighlighting), "Theme changes recolor the editor while preserving the script document");
+            window.Resources["CodeBg"] = brush;
             WritePng(logo, 64); Invoke("LoadLogoPreview");
             check(Get<Image>("ImmyLogoImage").Source is BitmapSource { PixelWidth: 64 } && !ReferenceEquals(image, Get<Image>("ImmyLogoImage").Source),
                 "Replacing a same-path logo reloads its actual pixels");
@@ -66,7 +68,7 @@ internal static class PerformanceChecks
             clock.Restart();
             for (var i = 0; i < 100; i++)
             {
-                ((IDictionary)Field("_highlightedScripts").GetValue(window)!).Clear();
+                scriptEditor.Text = "";
                 Set("_logoPreviewStamp", null); Set("_dashboardImmyInitialized", false);
                 Invoke("UpdateSandboxDashboard"); Invoke("SaveHistorySnapshot");
             }

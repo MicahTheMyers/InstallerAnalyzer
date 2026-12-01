@@ -121,7 +121,7 @@ Set-Content -LiteralPath 'C:\InstallerOutput\analysis-complete.flag' -Value 'edi
         object? Invoke(string name, params object?[] args) => typeof(MainWindow).GetMethod(name, BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(window, args);
         var result = new AnalysisResult { Identity = new() { Sha256 = new string('E', 64) }, Kind = InstallerKind.Nsis };
         Invoke("LoadSandboxScriptEditor", result);
-        var editor = Field<TextBox>("SandboxScriptEditor");
+        var editor = Field<ScriptTextEditor>("SandboxScriptEditor");
         editor.Text += "\n# saved-from-editor";
         Invoke("SaveSandboxScriptDraft");
         check(Field<ToggleButton>("UseEditedSandboxScript").IsChecked == true,

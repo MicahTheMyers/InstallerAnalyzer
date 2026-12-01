@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Threading;
 using InstallerAnalyzer.Models;
 using InstallerAnalyzer.Services;
@@ -34,6 +35,7 @@ public partial class MainWindow
             UseEditedSandboxScript.IsChecked = saved?.Enabled == true;
             SandboxScriptEditor.IsReadOnly = false;
             SandboxScriptToolbar.IsEnabled = true;
+            SandboxSearchBar.IsEnabled = true;
             SandboxScriptStatus.Text = saved is null ? "Generated script. Edits are saved for this installer." :
                 $"Saved script restored from v{saved.ApplicationVersion}. " + (saved.Enabled ? "Edits will be used in Sandbox." : "Generated script mode is active.");
         }
@@ -42,17 +44,86 @@ public partial class MainWindow
             SandboxScriptEditor.Text = SandboxIssRecorder.GetEditableScriptTemplate();
             SandboxScriptEditor.IsReadOnly = false;
             SandboxScriptToolbar.IsEnabled = true;
+            SandboxSearchBar.IsEnabled = true;
             UseEditedSandboxScript.IsChecked = false;
             SandboxScriptStatus.Text = "Could not restore the saved script. " + ex.Message;
         }
         finally { _loadingSandboxScript = false; }
     }
 
-    private void SandboxScriptEditor_Changed(object sender, TextChangedEventArgs e)
+    private void SandboxScriptEditor_Changed(object? sender, EventArgs e)
     {
         if (_loadingSandboxScript || _sandboxScriptKey is null) return;
         UseEditedSandboxScript.IsChecked = true;
         QueueSandboxScriptSave();
+    }
+
+    private void SandboxScriptSearch_Changed(object sender, TextChangedEventArgs e)
+    {
+        SandboxScriptSearchStatus.Visibility = Visibility.Collapsed;
+    }
+
+    private void SandboxScriptSearch_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (!SandboxSearchBar.IsEnabled)
+            return;
+
+        if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            SandboxScriptSearchBox.Focus();
+            SandboxScriptSearchBox.SelectAll();
+        }
+        else if (e.Key == Key.F3 || (e.Key == Key.Enter && ReferenceEquals(sender, SandboxScriptSearchBox)))
+            FindSandboxScriptMatch(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+        else
+            return;
+
+        e.Handled = true;
+    }
+
+    private void FindPreviousSandboxScript_Click(object sender, RoutedEventArgs e) => FindSandboxScriptMatch(backwards: true);
+    private void FindNextSandboxScript_Click(object sender, RoutedEventArgs e) => FindSandboxScriptMatch(backwards: false);
+
+    private void FindSandboxScriptMatch(bool backwards)
+    {
+        var query = SandboxScriptSearchBox.Text.AsSpan();
+        if (query.IsEmpty)
+        {
+            SandboxScriptSearchBox.Focus();
+            return;
+        }
+
+        var editor = SandboxScriptEditor;
+        var text = editor.Text.AsSpan();
+        var origin = editor.SelectionLength == 0 ? editor.CaretOffset : editor.SelectionStart;
+        const StringComparison comparison = StringComparison.OrdinalIgnoreCase;
+        int offset;
+        if (backwards)
+        {
+            offset = text[..origin].LastIndexOf(query, comparison);
+            if (offset < 0)
+                offset = text.LastIndexOf(query, comparison);
+        }
+        else
+        {
+            origin += editor.SelectionLength;
+            var relative = text[origin..].IndexOf(query, comparison);
+            offset = relative >= 0 ? origin + relative : text.IndexOf(query, comparison);
+        }
+
+        SandboxScriptSearchStatus.Visibility = Visibility.Visible;
+        if (offset < 0)
+        {
+            SandboxScriptSearchStatus.Text = "No matches";
+            return;
+        }
+
+        var location = editor.Document.GetLocation(offset);
+        editor.TextArea.Focus();
+        editor.CaretOffset = offset;
+        editor.Select(offset, query.Length);
+        editor.ScrollTo(location.Line, location.Column);
+        SandboxScriptSearchStatus.Text = $"Match on line {location.Line}";
     }
 
     private void UseEditedSandboxScript_Changed(object sender, RoutedEventArgs e)

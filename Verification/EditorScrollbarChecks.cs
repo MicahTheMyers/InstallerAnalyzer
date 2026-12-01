@@ -11,7 +11,7 @@ internal static class EditorScrollbarChecks
     public static void Run(MainWindow window, string root, Action<bool, string> check)
     {
         T Field<T>(string name) => (T)window.FindName(name);
-        var editor = Field<TextBox>("SandboxScriptEditor");
+        var editor = Field<ScriptTextEditor>("SandboxScriptEditor");
         var original = editor.Text;
         var enabled = Field<ToggleButton>("UseEditedSandboxScript").IsChecked;
         var flags = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -34,7 +34,7 @@ internal static class EditorScrollbarChecks
                 Field<RadioButton>(theme).IsChecked = true;
                 Layout();
                 editor.ApplyTemplate();
-                var view = (ScrollViewer)editor.Template.FindName("PART_ContentHost", editor);
+                var view = (ScrollViewer)editor.Template.FindName("PART_ScrollViewer", editor);
                 view.ApplyTemplate();
                 Layout();
                 var vertical = (ScrollBar)view.Template.FindName("PART_VerticalScrollBar", view);
@@ -81,7 +81,7 @@ internal static class EditorScrollbarChecks
             }
             editor.Text = "# short script";
             Layout();
-            var shortView = (ScrollViewer)editor.Template.FindName("PART_ContentHost", editor);
+            var shortView = (ScrollViewer)editor.Template.FindName("PART_ScrollViewer", editor);
             check(shortView.ComputedHorizontalScrollBarVisibility == Visibility.Collapsed &&
                   shortView.ComputedVerticalScrollBarVisibility == Visibility.Collapsed,
                 "A short script hides both unused scrollbar tracks");
@@ -90,6 +90,41 @@ internal static class EditorScrollbarChecks
             check(shortView.ComputedVerticalScrollBarVisibility == Visibility.Visible &&
                   shortView.ComputedHorizontalScrollBarVisibility == Visibility.Collapsed,
                 "A tall narrow script uses only the vertical scrollbar");
+            foreach (var name in new[] { "SandboxScriptEditor", "ImmyInstallBox", "ImmyDetectionBox", "ImmyUninstallBox", "DattoScriptBox" })
+                check(Field<ScriptTextEditor>(name).ShowLineNumbers, name + " displays a line-number gutter");
+
+            const string searchScript = "# search fixture\nEnsure-NetFx3 $netFxEvidence\n'not a match'\nensure-netfx3 $netfxevidence";
+            editor.Text = searchScript;
+            using (var highlighter = new ICSharpCode.AvalonEdit.Highlighting.DocumentHighlighter(editor.Document, editor.SyntaxHighlighting))
+            {
+                check(highlighter.HighlightLine(1).Sections.Any(section => section.Color.Name == "Comment") &&
+                      highlighter.HighlightLine(2).Sections.Any(section => section.Color.Name == "Variable") &&
+                      highlighter.HighlightLine(3).Sections.Any(section => section.Color.Name == "String"),
+                    "Sandbox editor highlights PowerShell comments, variables, and strings");
+            }
+            var searchBox = Field<TextBox>("SandboxScriptSearchBox");
+            var find = typeof(MainWindow).GetMethod("FindSandboxScriptMatch", flags)!;
+            var searchStatus = Field<TextBlock>("SandboxScriptSearchStatus");
+            var previousSearch = searchBox.Text;
+            try
+            {
+                searchBox.Text = "Ensure-NetFx3 $netFxEvidence";
+                editor.CaretOffset = 0;
+                find.Invoke(window, new object[] { false });
+                check(editor.SelectedText == searchBox.Text && searchStatus.Text == "Match on line 2",
+                    "Sandbox search selects the Mitel prerequisite line");
+                find.Invoke(window, new object[] { false });
+                check(searchStatus.Text == "Match on line 4", "Sandbox search finds the next match regardless of capitalization");
+                find.Invoke(window, new object[] { false });
+                check(searchStatus.Text == "Match on line 2", "Sandbox search wraps from the last match to the first");
+                find.Invoke(window, new object[] { true });
+                check(searchStatus.Text == "Match on line 4" && editor.Text == searchScript,
+                    "Previous wraps back and leaves the script unchanged");
+                searchBox.Text = "missing query";
+                find.Invoke(window, new object[] { false });
+                check(searchStatus.Text == "No matches", "Sandbox search reports when a query has no matches");
+            }
+            finally { searchBox.Text = previousSearch; }
             File.WriteAllLines(Path.Combine(root, "editor-scrollbar-layout.txt"), details);
         }
         finally

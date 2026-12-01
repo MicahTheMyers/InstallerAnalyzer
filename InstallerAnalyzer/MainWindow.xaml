@@ -224,19 +224,21 @@
         </Setter.Value>
       </Setter>
     </Style>
-    <Style x:Key="SandboxEditorTextBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+    <Style x:Key="ScriptEditorStyle" TargetType="local:ScriptTextEditor">
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="VerticalContentAlignment" Value="Top"/>
-      <Setter Property="CaretBrush" Value="{DynamicResource Text}"/>
+      <Setter Property="ShowLineNumbers" Value="True"/>
+      <Setter Property="LineNumbersForeground" Value="{DynamicResource Muted}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
       <Setter Property="Template">
         <Setter.Value>
-          <ControlTemplate TargetType="TextBox">
+          <ControlTemplate TargetType="local:ScriptTextEditor">
             <Border x:Name="EditorBorder" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                     BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5" ClipToBounds="True">
-              <ScrollViewer x:Name="PART_ContentHost" Style="{StaticResource EditorScrollViewer}" Focusable="False"
-                            Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
-                            HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
-                            VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"/>
+              <ScrollViewer x:Name="PART_ScrollViewer" Style="{StaticResource EditorScrollViewer}" Focusable="False"
+                            Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CanContentScroll="True"
+                            Content="{Binding TextArea, RelativeSource={RelativeSource TemplatedParent}}"
+                            HorizontalScrollBarVisibility="{TemplateBinding HorizontalScrollBarVisibility}"
+                            VerticalScrollBarVisibility="{TemplateBinding VerticalScrollBarVisibility}"/>
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="EditorBorder" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
@@ -404,10 +406,21 @@
                     <Button Content="Save .ps1…" Click="SaveSandboxScriptFile_Click" Margin="0,0,6,6"/>
                     <Button Content="Restore generated" Click="RestoreSandboxScript_Click" Margin="0,0,0,6"/>
                   </WrapPanel>
+                  <DockPanel x:Name="SandboxSearchBar" LastChildFill="True" Margin="0,0,0,6" IsEnabled="False">
+                    <TextBlock DockPanel.Dock="Left" Text="Find in script" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="6,0,0,0">
+                      <Button Content="Previous" Click="FindPreviousSandboxScript_Click" Margin="0,0,6,0"/>
+                      <Button Content="Next" Click="FindNextSandboxScript_Click"/>
+                    </StackPanel>
+                    <TextBox x:Name="SandboxScriptSearchBox" AutomationProperties.Name="Find in Sandbox script"
+                             PreviewKeyDown="SandboxScriptSearch_KeyDown" TextChanged="SandboxScriptSearch_Changed"/>
+                  </DockPanel>
+                  <TextBlock x:Name="SandboxScriptSearchStatus" Visibility="Collapsed" Margin="0,0,0,6"
+                             Foreground="{DynamicResource Muted}" AutomationProperties.LiveSetting="Polite"/>
                   <TextBlock x:Name="SandboxScriptStatus" Text="Select an installer to load its Sandbox script." Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
                 </StackPanel>
-                <TextBox x:Name="SandboxScriptEditor" Grid.Row="3" Style="{StaticResource SandboxEditorTextBox}" IsReadOnly="True" AcceptsReturn="True" AcceptsTab="True"
-                         TextChanged="SandboxScriptEditor_Changed" FontFamily="Consolas" FontSize="13" TextWrapping="NoWrap"
+                <local:ScriptTextEditor x:Name="SandboxScriptEditor" Grid.Row="3" Style="{StaticResource ScriptEditorStyle}" IsReadOnly="True"
+                         TextChanged="SandboxScriptEditor_Changed" PreviewKeyDown="SandboxScriptSearch_KeyDown" FontFamily="Consolas" FontSize="13"
                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Height="340"
                          Background="{DynamicResource CodeBg}" Foreground="{DynamicResource Text}" BorderBrush="{DynamicResource InputBorder}" Padding="10"
                          AutomationProperties.Name="Sandbox PowerShell script editor"/>
@@ -457,9 +470,9 @@
             <Border Grid.Row="1" Style="{StaticResource CardStyle}" Margin="0,0,0,14"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="18"/><ColumnDefinition/></Grid.ColumnDefinitions><Border Width="104" Height="104" Background="{DynamicResource CodeBg}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="10"><Grid><TextBlock x:Name="ImmyLogoPlaceholder" Text="No logo" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"/><Image x:Name="ImmyLogoImage" Stretch="Uniform" Margin="8" RenderOptions.BitmapScalingMode="HighQuality"/></Grid></Border><StackPanel Grid.Column="2" VerticalAlignment="Center"><TextBlock Text="Application logo" FontSize="17" FontWeight="SemiBold"/><TextBlock x:Name="ImmyLogoStatus" Text="Select an installer to extract its icon." Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,5,0,10"/><WrapPanel><Button Content="Replace Image" Click="ReplaceLogo_Click" Margin="0,0,8,0"/><Button Content="Re-extract" Click="ReextractLogo_Click" Margin="0,0,8,0"/><Button Content="Remove" Click="RemoveLogo_Click" Margin="0,0,8,0"/><Button x:Name="SaveLogoButton" Content="Save As…" Click="SaveLogo_Click" IsEnabled="False"/></WrapPanel></StackPanel></Grid></Border>
             <Border Grid.Row="2" Style="{StaticResource CardStyle}" Margin="0,0,0,14"><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions><StackPanel><TextBlock Text="Detection Intelligence" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource Link}"/><TextBlock x:Name="DetectionIntelligenceText" Text="Complete Sandbox analysis to rank detection methods." Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"/></StackPanel><StackPanel Grid.Column="2"><TextBlock Text="PowerShell Inspector" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource Link}"/><TextBlock x:Name="ScriptInspectionText" Text="Select an installer to inspect generated scripts." Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"/></StackPanel></Grid></Border>
             <Grid Grid.Row="3"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition/><RowDefinition Height="12"/><RowDefinition/></Grid.RowDefinitions>
-              <Border Style="{StaticResource CardStyle}" Padding="10"><Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Install Script" FontWeight="Bold" Foreground="{DynamicResource Link}"/><Button Grid.Column="1" Content="Copy Install" Click="CopyImmyInstall_Click" Padding="10,5" Margin="0,0,8,0"/><Button Grid.Column="2" x:Name="ImmyExportButton" Style="{StaticResource PrimaryButton}" Content="Create Upload ZIP" Click="ExportImmyBot_Click" IsEnabled="False" Padding="12,5"/></Grid><RichTextBox x:Name="ImmyInstallBox" Grid.Row="1" IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas" FontSize="13" Margin="0,8,0,0" Background="{DynamicResource CodeBg}" BorderBrush="{DynamicResource Border}" Padding="9"><FlowDocument PagePadding="0" Background="{DynamicResource CodeBg}"/></RichTextBox></Grid></Border>
-              <Border Grid.Column="2" Style="{StaticResource CardStyle}" Padding="10"><Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Detection Script" FontWeight="Bold" Foreground="{DynamicResource Link}"/><Button Grid.Column="1" Content="Copy Detection" Click="CopyImmyDetection_Click" Padding="10,5"/></Grid><RichTextBox x:Name="ImmyDetectionBox" Grid.Row="1" IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas" FontSize="13" Margin="0,8,0,0" Background="{DynamicResource CodeBg}" BorderBrush="{DynamicResource Border}" Padding="9"><FlowDocument PagePadding="0" Background="{DynamicResource CodeBg}"/></RichTextBox></Grid></Border>
-              <Border Grid.Row="2" Grid.ColumnSpan="3" Style="{StaticResource CardStyle}" Padding="10"><Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Uninstall Script" FontWeight="Bold" Foreground="{DynamicResource Link}"/><Button Grid.Column="1" Content="Copy Uninstall" Click="CopyImmyUninstall_Click" Padding="10,5"/></Grid><RichTextBox x:Name="ImmyUninstallBox" Grid.Row="1" IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas" FontSize="13" Margin="0,8,0,0" Background="{DynamicResource CodeBg}" BorderBrush="{DynamicResource Border}" Padding="9"><FlowDocument PagePadding="0" Background="{DynamicResource CodeBg}"/></RichTextBox></Grid></Border>
+              <Border Style="{StaticResource CardStyle}" Padding="10"><Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Install Script" FontWeight="Bold" Foreground="{DynamicResource Link}"/><Button Grid.Column="1" Content="Copy Install" Click="CopyImmyInstall_Click" Padding="10,5" Margin="0,0,8,0"/><Button Grid.Column="2" x:Name="ImmyExportButton" Style="{StaticResource PrimaryButton}" Content="Create Upload ZIP" Click="ExportImmyBot_Click" IsEnabled="False" Padding="12,5"/></Grid><local:ScriptTextEditor Style="{StaticResource ScriptEditorStyle}" x:Name="ImmyInstallBox" Grid.Row="1" IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas" FontSize="13" Margin="0,8,0,0" Background="{DynamicResource CodeBg}" BorderBrush="{DynamicResource Border}" Padding="9"/></Grid></Border>
+              <Border Grid.Column="2" Style="{StaticResource CardStyle}" Padding="10"><Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Detection Script" FontWeight="Bold" Foreground="{DynamicResource Link}"/><Button Grid.Column="1" Content="Copy Detection" Click="CopyImmyDetection_Click" Padding="10,5"/></Grid><local:ScriptTextEditor Style="{StaticResource ScriptEditorStyle}" x:Name="ImmyDetectionBox" Grid.Row="1" IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas" FontSize="13" Margin="0,8,0,0" Background="{DynamicResource CodeBg}" BorderBrush="{DynamicResource Border}" Padding="9"/></Grid></Border>
+              <Border Grid.Row="2" Grid.ColumnSpan="3" Style="{StaticResource CardStyle}" Padding="10"><Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Uninstall Script" FontWeight="Bold" Foreground="{DynamicResource Link}"/><Button Grid.Column="1" Content="Copy Uninstall" Click="CopyImmyUninstall_Click" Padding="10,5"/></Grid><local:ScriptTextEditor Style="{StaticResource ScriptEditorStyle}" x:Name="ImmyUninstallBox" Grid.Row="1" IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas" FontSize="13" Margin="0,8,0,0" Background="{DynamicResource CodeBg}" BorderBrush="{DynamicResource Border}" Padding="9"/></Grid></Border>
             </Grid>
           </Grid>
 
@@ -476,7 +489,7 @@
               <TextBlock x:Name="DattoStatusText" Text="Select an installer to prepare a Datto component." TextWrapping="Wrap" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
               <Button Grid.Column="1" x:Name="DattoNextActionButton" Content="Open Sandbox" Visibility="Collapsed" Click="DattoNextAction_Click" Margin="12,0,0,0"/>
             </Grid>
-            <RichTextBox Grid.Row="3" x:Name="DattoScriptBox" IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas" FontSize="13" Background="{DynamicResource CodeBg}" BorderBrush="{DynamicResource Border}" Padding="12"><FlowDocument PagePadding="0" Background="{DynamicResource CodeBg}"/></RichTextBox>
+            <local:ScriptTextEditor Style="{StaticResource ScriptEditorStyle}" Grid.Row="3" x:Name="DattoScriptBox" IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas" FontSize="13" Background="{DynamicResource CodeBg}" BorderBrush="{DynamicResource Border}" Padding="12"/>
           </Grid>
           </Grid>
 

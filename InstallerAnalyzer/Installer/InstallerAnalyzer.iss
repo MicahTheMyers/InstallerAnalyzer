@@ -1,5 +1,5 @@
 #define MyAppName "Installer Analyzer for ImmyBot"
-#define MyAppVersion "0.14.29"
+#define MyAppVersion "0.14.30"
 #define MyAppPublisher "InstallerAnalyzer"
 #define MyAppURL "https://github.com/MicahTheMyers/InstallerAnalyzer"
 #define MyAppExeName "InstallerAnalyzer.exe"
@@ -35,6 +35,7 @@ VersionInfoDescription={#MyAppName} Setup
 
 [Files]
 Source: "..\Build\InstallerAnalyzer.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\Assets\AvalonEdit-LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\Installer Analyzer"; Filename: "{app}\{#MyAppExeName}"

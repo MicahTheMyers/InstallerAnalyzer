@@ -110,14 +110,14 @@ internal static class DattoRmmChecks
             Field<ComboBox>("DeploymentTargetBox").SelectedIndex=1;
             check(Field<Grid>("DattoPage").Visibility==Visibility.Visible && Field<Grid>("ImmyBotPage").Visibility==Visibility.Collapsed && Field<Button>("DattoExportButton").IsEnabled,"Deployment target switches to gated Datto export without overlapping ImmyBot");
             Field<ComboBox>("DattoScriptKindBox").SelectedIndex=1;
-            check(new System.Windows.Documents.TextRange(Field<RichTextBox>("DattoScriptBox").Document.ContentStart,Field<RichTextBox>("DattoScriptBox").Document.ContentEnd).Text.Contains("IA_ACTION"),"Datto preview selector shows the generated payload");
+            check(Field<ScriptTextEditor>("DattoScriptBox").Text.Contains("IA_ACTION"),"Datto preview selector shows the generated payload");
             proofField.SetValue(window, null);
             Invoke("UpdateDattoPage");
             var next = Field<Button>("DattoNextActionButton");
-            var preview = Field<RichTextBox>("DattoScriptBox");
+            var preview = Field<ScriptTextEditor>("DattoScriptBox");
             check(!Field<Button>("DattoExportButton").IsEnabled && next.Visibility == Visibility.Visible &&
                   Equals(next.Content, "Open Sandbox") &&
-                  string.IsNullOrWhiteSpace(new System.Windows.Documents.TextRange(preview.Document.ContentStart, preview.Document.ContentEnd).Text),
+                  string.IsNullOrWhiteSpace(preview.Text),
                 "Datto shows the Sandbox action beside the export status and leaves the blocked preview empty");
             proofField.SetValue(window, proof);
             Invoke("UpdateDattoPage");

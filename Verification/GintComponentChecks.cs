@@ -90,8 +90,8 @@ internal static class GintComponentChecks
             fields[0].SetValue(window, source); fields[1].SetValue(window, proof); fields[2].SetValue(window, entry);
             typeof(MainWindow).GetMethod("ShowPage", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(window, new[] { window.FindName("DattoPage") });
             ((ComboBox)window.FindName("DattoScriptKindBox")).SelectedIndex = 1;
-            var box = (RichTextBox)window.FindName("DattoScriptBox");
-            check(((Button)window.FindName("DattoExportButton")).IsEnabled && new System.Windows.Documents.TextRange(box.Document.ContentStart, box.Document.ContentEnd).Text.Contains("Invoke-IAGintPrerequisites"), "Deployment UI enables complete gINT recipe export and previews the prerequisite script");
+            var box = (ScriptTextEditor)window.FindName("DattoScriptBox");
+            check(((Button)window.FindName("DattoExportButton")).IsEnabled && box.Text.Contains("Invoke-IAGintPrerequisites"), "Deployment UI enables complete gINT recipe export and previews the prerequisite script");
         }
         finally
         {

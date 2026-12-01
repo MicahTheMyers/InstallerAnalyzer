@@ -271,6 +271,36 @@ internal static class Program
             reopenedWindow.Close();
             T Field<T>(string name) => (T)typeof(MainWindow).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!.GetValue(window)!;
             void Invoke(string name, params object[] values) => typeof(MainWindow).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, values);
+            var installedRuntime = new UninstallEntry
+            {
+                DisplayName = "Microsoft Visual C++ 2015 x64 Additional Runtime",
+                DisplayVersion = "14.0.24212",
+                Publisher = "Microsoft Corporation"
+            };
+            var failedRecording = new InstallAnalysis
+            {
+                DiscoverySucceeded = false,
+                InstallerExitCode = 1603,
+                NewUninstallEntries = new() { installedRuntime }
+            };
+            var installAnalysisField = typeof(MainWindow).GetField("_installAnalysis", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            var choosePrimary = typeof(MainWindow).GetMethod("ChooseBestEntry", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            var productBox = Field<TextBox>("ProductBox");
+            var previousProduct = productBox.Text;
+            installAnalysisField.SetValue(window, failedRecording);
+            productBox.Text = "Mitel Connect";
+            Check(choosePrimary.Invoke(window, new object[] { failedRecording.NewUninstallEntries }) is null,
+                "Prerequisite-only InstallShield failure leaves the primary application unidentified");
+            Invoke("UpdateSandboxDashboard");
+            Check(Field<TextBlock>("SandboxPrimaryText").Text.Contains("No primary") &&
+                  ((IEnumerable<string>)Field<ItemsControl>("SandboxDependencyList").ItemsSource).Single().Contains(installedRuntime.DisplayName),
+                "Sandbox keeps prerequisite entries visible when primary discovery fails");
+            productBox.Text = "Microsoft Visual C++ 2015";
+            Check(ReferenceEquals(choosePrimary.Invoke(window, new object[] { failedRecording.NewUninstallEntries }), installedRuntime),
+                "A runtime package can still be identified when it is the requested product");
+            installAnalysisField.SetValue(window, null);
+            productBox.Text = previousProduct;
+            Invoke("UpdateSandboxDashboard");
             var testPage = Field<Grid>("TestModePage");
             var scroll = (ScrollViewer)testPage.Children[0];
             Check(((Grid)scroll.Content).RowDefinitions.Count == 5, "Comparison area has its own layout row");

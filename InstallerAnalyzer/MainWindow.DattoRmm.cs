@@ -55,7 +55,7 @@ public partial class MainWindow
         else SandboxNav_Click(sender, e);
     }
 
-    private void CopyDattoScript_Click(object sender, RoutedEventArgs e) => CopyRichText(DattoScriptBox);
+    private void CopyDattoScript_Click(object sender, RoutedEventArgs e) => CopyScript(DattoScriptBox);
 
     private async void ExportDatto_Click(object sender, RoutedEventArgs e)
     {

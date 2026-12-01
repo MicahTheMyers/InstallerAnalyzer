@@ -1,5 +1,11 @@
 # Installer Analyzer roadmap progress
 
+## Script UI improvements in v0.14.30
+
+- The Sandbox editor and deployment previews show line numbers alongside the script. Copy and export preserve the script text.
+- The Sandbox PowerShell Editor has a search bar. Ctrl+F focuses search, and Next and Previous jump to matching lines.
+- The Sandbox editor and generated previews use the same theme-aware PowerShell syntax highlighting.
+
 Current version: **0.12.10** (2026-11-01). **565 .NET/WPF and 182 PowerShell checks passed**; all 11 generated source assemblies parse. The guest-only .NET 3.5 fix passed in fresh Sandbox sessions with automatic Microsoft source retrieval, real CLR execution and a complete production-engine MSI install/remove/reinstall/remove test; a separate VM is no longer required for this tested case. Latest source: outputs/InstallerAnalyzer-0.12.10-Sandbox-NetFx3-Fix-Source-20261101.zip. See outputs/NETFX3-SANDBOX-INVESTIGATION.md for scope and evidence. Items 4, 7 and 13 remain partial; InstallShield recording and public signed upgrade acceptance remain open. Historical acceptance notes follow.
 
 

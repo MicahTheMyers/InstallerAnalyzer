@@ -1,8 +1,8 @@
-# Installer Analyzer v0.14.29
+# Installer Analyzer v0.14.30
 
 Windows installer analysis and unattended deployment validation for ImmyBot and Datto RMM.
 
-Download the Windows setup or portable executable from [GitHub Releases](https://github.com/MicahTheMyers/InstallerAnalyzer/releases/latest). See the [v0.14.29 release notes](https://github.com/MicahTheMyers/InstallerAnalyzer/releases/tag/v0.14.29).
+Download the Windows setup or portable executable from [GitHub Releases](https://github.com/MicahTheMyers/InstallerAnalyzer/releases/latest). See the [v0.14.30 release notes](https://github.com/MicahTheMyers/InstallerAnalyzer/releases/tag/v0.14.30).
 
 ## Verify release downloads
 
