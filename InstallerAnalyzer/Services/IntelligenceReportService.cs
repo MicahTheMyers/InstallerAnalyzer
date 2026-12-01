@@ -28,6 +28,19 @@ public static class IntelligenceReportService
             report.Prerequisites.Add(new() { Name = ".NET Framework 3.5", Capability = "NetFx3", Status = proof.NetFx3Provisioning.Status,
                 Provisioned = proof.NetFx3Provisioning.Provisioned, Source = "Guest command-line prerequisite step",
                 Evidence = AiDiagnosticContext.Redact(proof.NetFx3Provisioning.Evidence + " — " + proof.NetFx3Provisioning.Detail) });
+        var vbScript = VbScriptDeployment.Required(proof, installer);
+        if (vbScript != VbScriptArchitectures.None || proof.VbScriptUnavailableObserved)
+        {
+            var verified = vbScript != VbScriptArchitectures.None && (proof.VbScriptVerified & vbScript) == vbScript;
+            report.Prerequisites.Add(new()
+            {
+                Name = "VBScript", Capability = "VBSCRIPT",
+                Source = proof.VbScriptUnavailableObserved ? "Windows Installer error 2738" : "Installer package evidence",
+                Status = proof.VbScriptUnavailableObserved ? "Required / missing evidence" : verified ? "Runtime verified in Sandbox" : "Requirement indicated; runtime not verified",
+                Evidence = vbScript == VbScriptArchitectures.None ? "Windows Installer could not access the runtime." :
+                    "Script engine architecture: " + VbScriptDeployment.ArchitectureNames(vbScript) + "."
+            });
+        }
         report.InstalledProducts = BundledProductClassificationService.Classify(installer, proof);
         if (installer is not null && folder is not null)
         {

@@ -119,19 +119,28 @@ public static class DattoRmmDeploymentService
                 f.Key.StartsWith("installer.", StringComparison.Ordinal) ? proof.InstallerSha256! : RegressionHistoryService.HashFile(f.Value));
         var config = Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(new { Installer = hashes.Keys.First(), Files = hashes }));
         // Display names belong in JSON metadata. Keep executable script literals independent of product names.
-        var install = proof.ComponentDeployment is not null ? GintDeploymentPlanService.InstallScript : ImmyBotScriptGenerator.Generate(source, proof.CombinedSilentArguments ?? proof.BaseSilentArguments ?? "", "Validated application", source.Archive is null ? null : proof);
-        if (source.Archive is null && source.Kind == InstallerKind.Msi)
-            install += Environment.NewLine + ImmyBotScriptGenerator.ActDesktopShortcut(proof, remove: false);
+        var install = proof.ComponentDeployment is not null ? GintDeploymentPlanService.InstallScript : ImmyBotScriptGenerator.Generate(source, proof.CombinedSilentArguments ?? proof.BaseSilentArguments ?? "", "Validated application", proof);
         if (RequiresPreinstalledNetFx3(proof)) install = NetFx3InstallCheck + Environment.NewLine + install;
         var detection = ValidatedDetectionScriptService.Generate(proof)!;
         var uninstall = proof.UninstallResponseFileCreated || (source.Archive is { } archive && Project2007Deployment.Matches(archive, proof))
             ? ImmyBotScriptGenerator.GenerateUninstall(entry, "Validated application", proof, source.Archive)
-            : NativeUninstall(proof.UninstallCandidate!) + Environment.NewLine +
+            : (proof.ComponentDeployment is null ? VbScriptDeployment.Preflight(VbScriptDeployment.Required(proof, source)) : "") +
+                NativeUninstall(proof.UninstallCandidate!) + Environment.NewLine +
                 ImmyBotScriptGenerator.ActDesktopShortcut(proof, remove: true);
         var replacements = new Dictionary<string,string> { ["__CONFIG__"]=config,["__INSTALL__"]=install,["__DETECT__"]=detection,["__UNINSTALL__"]=uninstall };
         var component = Regex.Replace(ComponentTemplate, "__CONFIG__|__INSTALL__|__DETECT__|__UNINSTALL__", m => replacements[m.Value]);
         return new(Launcher, component, install, detection, uninstall);
     }
+
+    internal static string SetupInstructions(AnalysisResult source, InstallAnalysis proof)
+    {
+        var notice = TargetVbScriptNotice(source, proof);
+        return notice.Length == 0 ? Instructions : notice + "\n\n" + Instructions;
+    }
+
+    internal static string TargetVbScriptNotice(AnalysisResult source, InstallAnalysis proof) =>
+        proof.ComponentDeployment is not null ? "The gINT component includes automated VBScript prerequisite preparation." :
+        VbScriptDeployment.Notice(VbScriptDeployment.Required(proof, source));
 
     private static string NativeUninstall(string command) => """
 $command = '__COMMAND__'
@@ -170,7 +179,7 @@ if ($Process.ExitCode -notin @(0,1605,3010)) { throw ('Uninstall failed with exi
             using (var zip = ZipFile.Open(temporary, ZipArchiveMode.Create))
             {
                 void Text(string name, string text) { using var writer = new StreamWriter(zip.CreateEntry(name).Open(), new UTF8Encoding(name.EndsWith(".ps1", StringComparison.Ordinal))); writer.Write(text); }
-                Text("Component.cmd", scripts.Launcher); Text("DattoComponent.ps1", scripts.Component); Text("README.md", Instructions + (proof.ComponentDeployment is null ? "" : GintInstructions) +
+                Text("Component.cmd", scripts.Launcher); Text("DattoComponent.ps1", scripts.Component); Text("README.md", SetupInstructions(source, proof) + (proof.ComponentDeployment is null ? "" : GintInstructions) +
                     (source.Archive is null ? "" : "\n\nAttach installer-source.zip as one file. The component verifies and extracts it before installation.") +
                     (source.Archive is { } archive && Project2007Deployment.Matches(archive, proof)
                         ? "\n\nProject 2007 uses the same ZIP for installation and removal and generates the validated silent XML at runtime. " +

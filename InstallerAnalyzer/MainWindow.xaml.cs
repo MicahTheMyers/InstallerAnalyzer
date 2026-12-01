@@ -944,13 +944,14 @@ public partial class MainWindow : Window
     {
         if (_result is null || KindBox.SelectedItem is not InstallerKind k) return;
         _result.Kind = k; UpdateSandboxControls();
-        ArgumentsBox.Text = k switch { InstallerKind.Msi => "/qn /norestart", InstallerKind.InnoSetup => "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-", InstallerKind.Nsis => "/S", InstallerKind.WixBurn => "/quiet /norestart", InstallerKind.Squirrel => "--silent", InstallerKind.NvidiaSfx => "-s", InstallerKind.QSetup => "/Hide", InstallerKind.AutodeskOdis => string.Empty, InstallerKind.InstallShield when IssCheck.IsChecked == true => "/s /f1`\"$ResponseFile`\"", InstallerKind.InstallShield => "/s", _ => ArgumentsBox.Text };
+        ArgumentsBox.Text = k switch { InstallerKind.Msi => "/qn /norestart", InstallerKind.InnoSetup => "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-", InstallerKind.Nsis => "/S", InstallerKind.WixBurn => "/quiet /norestart", InstallerKind.Squirrel => "--silent", InstallerKind.NvidiaSfx => "-s", InstallerKind.QSetup => "/Hide", InstallerKind.AutodeskOdis => string.Empty, InstallerKind.InstallShield when IssCheck.IsChecked == true => "/s /f1`\"$ResponseFile`\"", InstallerKind.InstallShield when _result.InstallShieldSubtype == InstallShieldSubtype.BasicMsi => InstallShieldProfile.BasicMsiArguments, InstallerKind.InstallShield => "/s", _ => ArgumentsBox.Text };
         ConfigurePackageProfile();
     }
     private void IssCheck_Changed(object sender, RoutedEventArgs e)
     {
         if (_result is null) return; _result.NeedsIss = IssCheck.IsChecked == true;
-        if (_result.Kind == InstallerKind.InstallShield) ArgumentsBox.Text = _result.NeedsIss ? "/s /f1`\"$ResponseFile`\"" : "/s";
+        if (_result.Kind == InstallerKind.InstallShield) ArgumentsBox.Text = _result.NeedsIss ? "/s /f1`\"$ResponseFile`\"" :
+            _result.InstallShieldSubtype == InstallShieldSubtype.BasicMsi ? InstallShieldProfile.BasicMsiArguments : "/s";
     }
 
     private void AnalyzeNav_Click(object sender, RoutedEventArgs e) => ShowPage(AnalyzePage);

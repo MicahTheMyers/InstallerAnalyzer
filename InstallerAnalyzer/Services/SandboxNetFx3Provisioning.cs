@@ -8,7 +8,7 @@ $script:NetFx3Attempted=$false
 function Test-NetFx3RequirementText([string]$text) {
   return $text -match '(?i)(?:\.NET\s*(?:Framework\s*)?3\.5|NetFx3|NETFRAMEWORK35)' -and $text -match '(?i)\brequir(?:e[sd]?|ement)\b|\bneeds?\b|\bmust\b|\bmissing\b|\bnot installed\b' -and $text -notmatch '(?i)not required|does not require|optional|not needed'
 }
-function Invoke-NetFx3Command([string]$file,[string]$arguments,[string]$log,[int]$seconds) {
+function Invoke-NetFx3Command([string]$file,[string]$arguments,[string]$log,[int]$seconds,[string]$feature='.NET Framework 3.5') {
   $info=New-Object Diagnostics.ProcessStartInfo
   $info.FileName=$file; $info.Arguments=$arguments; $info.UseShellExecute=$false; $info.CreateNoWindow=$true
   $info.RedirectStandardOutput=$true; $info.RedirectStandardError=$true
@@ -17,17 +17,17 @@ function Invoke-NetFx3Command([string]$file,[string]$arguments,[string]$log,[int
     [void]$process.Start(); $stdout=$process.StandardOutput.ReadToEndAsync(); $stderr=$process.StandardError.ReadToEndAsync()
     $watch=[Diagnostics.Stopwatch]::StartNew()
     $progressClock=@{Deadline=(Get-Date).AddSeconds($seconds);Waiting=$true}
-    $progressPrerequisite=[pscustomobject]@{Name='.NET Framework 3.5 · '+$log}
+    $progressPrerequisite=[pscustomobject]@{Name=$feature+' · '+$log}
     while(-not $process.WaitForExit(1000)) {
-      Set-AnalysisHeartbeat 'netfx3-prerequisite'
-      if(Get-Command Write-TimerProgress -ErrorAction SilentlyContinue){Write-TimerProgress 'Prepare .NET Framework 3.5' $progressClock $progressPrerequisite}
+      Set-AnalysisHeartbeat $(if($feature -eq 'VBScript'){'vbscript-prerequisite'}else{'netfx3-prerequisite'})
+      if(Get-Command Write-TimerProgress -ErrorAction SilentlyContinue){Write-TimerProgress ('Prepare '+$feature) $progressClock $progressPrerequisite}
       if($watch.Elapsed.TotalSeconds -ge $seconds){try{$process.Kill()}catch{}; ('Timed out after '+$seconds+' seconds; no installer retry.') | Set-Content -LiteralPath ('C:\InstallerOutput\'+$log) -Encoding UTF8; return [pscustomobject]@{ExitCode=-2;Text='Timed out';TimedOut=$true}}
     }
     $text=$stdout.GetAwaiter().GetResult()+$stderr.GetAwaiter().GetResult()
     if($text.Length -gt 65536){$text=$text.Substring($text.Length-65536)}
     $text | Set-Content -LiteralPath ('C:\InstallerOutput\'+$log) -Encoding UTF8
     return [pscustomobject]@{ExitCode=$process.ExitCode;Text=$text;TimedOut=$false}
-  } finally {if(Get-Command Write-PhaseProgress -ErrorAction SilentlyContinue){Write-PhaseProgress 'NET 3.5 preparation'};$process.Dispose()}
+  } finally {if(Get-Command Write-PhaseProgress -ErrorAction SilentlyContinue){Write-PhaseProgress $(if($feature -eq 'VBScript'){'VBScript preparation'}else{'NET 3.5 preparation'})};$process.Dispose()}
 }
 function Get-NetFx3FeatureState {
   $query=Invoke-NetFx3Command ($env:WINDIR+'\System32\dism.exe') '/Online /Get-FeatureInfo /FeatureName:NetFx3 /English' 'netfx3-feature-query.txt' $IATimeouts.NetFxQuery

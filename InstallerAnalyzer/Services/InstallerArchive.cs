@@ -11,6 +11,8 @@ public sealed record InstallerArchive(string Path, string Entry, string Sha256)
     public const string AttachmentName = "installer-source.zip";
     private const long MaxBytes = 8L * 1024 * 1024 * 1024;
     private const int MaxEntries = 100_000;
+    internal string? InstallShieldMsiName { get; private init; }
+    internal InstallShieldSubtype InstallShieldSubtype { get; private init; }
     internal string? OfficeCorePackage { get; private init; }
 
     public static string[] ListInstallers(string path)
@@ -28,7 +30,11 @@ public sealed record InstallerArchive(string Path, string Entry, string Sha256)
         stream.Position = 0;
         using var zip = new ZipArchive(stream);
         var entries = ReadEntries(zip);
-        var source = new InstallerArchive(path, entry, hash) { OfficeCorePackage = FindOfficeCorePackage(entry, entries) };
+        var subtype = FindInstallShieldSubtype(entry, entries, out var msiName);
+        var source = new InstallerArchive(path, entry, hash)
+        {
+            OfficeCorePackage = FindOfficeCorePackage(entry, entries), InstallShieldSubtype = subtype, InstallShieldMsiName = msiName
+        };
         installer = source.Extract(entries, folder, entryOnly: true);
         return source;
     }
@@ -87,6 +93,24 @@ public sealed record InstallerArchive(string Path, string Entry, string Sha256)
         command?.Contains(@"C:\InstallerArchive\", StringComparison.OrdinalIgnoreCase) == true ||
         command?.Contains(@"C:\InstallerInput\", StringComparison.OrdinalIgnoreCase) == true ||
         command?.Contains(@"C:\InstallerOutput\", StringComparison.OrdinalIgnoreCase) == true;
+
+    private static InstallShieldSubtype FindInstallShieldSubtype(string selected, Dictionary<string, ZipArchiveEntry> entries, out string? msiName)
+    {
+        msiName = null;
+        if (!selected.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return InstallShieldSubtype.Unknown;
+        var separator = selected.LastIndexOf('\\');
+        var prefix = selected[..(separator + 1)];
+        if (!entries.TryGetValue(prefix + "setup.ini", out var config) || IsDirectory(config) ||
+            config.Length > InstallShieldProfile.MaximumSetupIniBytes)
+            return InstallShieldSubtype.Unknown;
+
+        using var reader = new StreamReader(config.Open());
+        var content = new char[InstallShieldProfile.MaximumSetupIniBytes + 1];
+        var count = reader.ReadBlock(content);
+        if (count == content.Length) return InstallShieldSubtype.Unknown;
+        return InstallShieldProfile.FromMedia(new string(content, 0, count), selected[(separator + 1)..],
+            package => entries.TryGetValue(prefix + package, out var msi) && !IsDirectory(msi), out msiName);
+    }
 
     private static string? FindOfficeCorePackage(string selected, Dictionary<string, ZipArchiveEntry> entries)
     {

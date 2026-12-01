@@ -197,6 +197,7 @@ internal static class Program
             BitsMappingChecks.Run(root, Check);
             BitsCompletionChecks.Run(root, Check);
             InstallerArchiveChecks.Run(root, Check);
+            InstallShieldProfileChecks.Run(root, Check);
             ResponseFileChecks.Run(root, Check);
             PeDependencyChecks.Run(root, Check);
             MsiConditionChecks.Run(root, Check);

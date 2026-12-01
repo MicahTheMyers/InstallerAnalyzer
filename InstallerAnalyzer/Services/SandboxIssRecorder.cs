@@ -152,6 +152,10 @@ public static partial class SandboxIssRecorder
         using (var source = typeof(SandboxIssRecorder).Assembly.GetManifestResourceStream("InstallerAnalyzer.PayloadTraceReducer.cs")!)
         using (var target = File.Create(Path.Combine(input, "PayloadTraceReducer.cs"))) source.CopyTo(target);
         var metadata = kind == InstallerKind.Msi ? MsiMetadataService.Read(copiedInstaller) : new MsiMetadata();
+        if (kind == InstallerKind.InstallShield && archive?.InstallShieldMsiName is { } msiName)
+            metadata.VbScriptActions = MsiMetadataService.Read(Path.Combine(Path.GetDirectoryName(copiedInstaller)!, msiName)).VbScriptActions;
+        if (kind == InstallerKind.InstallShield && InstallShieldProfile.IsVerifiedMitel(MsixDependencyService.Hash(copiedInstaller)))
+            metadata.VbScriptActions |= VbScriptArchitectures.X86;
         if (archive is null && File.Exists(installerPath + ".config") && new FileInfo(installerPath + ".config").Length <= 65536)
             File.Copy(installerPath + ".config", copiedInstaller + ".config", true);
         var netFxRequirement = NetFx3RequirementService.Detect(copiedInstaller, metadata, prepareNetFx3);
@@ -450,6 +454,7 @@ function Select-Primary($entries) {
 function Assert-BootstrapperDiscoveryComplete($activity) {
     if($activity.TimedOut -and -not $activity.MainMsiStarted -and -not [string]::IsNullOrWhiteSpace($RequiredPrimaryProduct) -and @($activity.ActiveProcesses | Where-Object {$_ -match '(?i)^Setup_CONNECTIONClient'}).Count){throw ('BOOTSTRAPPER TIMEOUT: CONNECTION Client setup did not return control before the timeout; '+$RequiredPrimaryProduct+' main MSI had not started. Review any captured prerequisite setup logs. No lifecycle removal was started.')}
     if($null -ne $activity.MainMsiFailure){
+      if($activity.MainMsiFailure.VbScriptUnavailable){$result.VbScriptUnavailableObserved=$true}
       $failure=$activity.MainMsiFailure
       $detail=if($failure.VbScriptUnavailable){' Windows Installer reported error 2738 (VBScript runtime unavailable for a custom action).'}else{''}
       throw ('INSTALL FAILED: '+$RequiredPrimaryProduct+' main MSI returned '+$failure.ExitCode+'.'+$detail+' See '+$failure.Log+'. Product registration does not validate this installation.')
@@ -1423,7 +1428,7 @@ function Get-BootstrapperMainMsiStatus($snapshots,[string]$output,[string]$produ
         $terminal=$null
         $vbScriptUnavailable=$false
         foreach($line in ($log -split '\r?\n')){
-          if($line -match '(?i)\berror code is 2738\b'){$vbScriptUnavailable=$true}
+          if(Test-VbScriptMsiError $line){$vbScriptUnavailable=$true}
           if($line -match '(?i)Product Name:\s*(?<product>.*?)\.\s+Product Version:.*Installation success or error status:\s*(?<status>\d{1,5})\.?\s*$'){
             $loggedProduct=$Matches.product
             $status=[int]$Matches.status
@@ -1654,6 +1659,7 @@ $result=[ordered]@{ ValidationSchemaVersion=3; EvidenceCollectionComplete=$false
 # Invoke-NativeProcess can safely report progress in Silent Only mode.
 $result['ExpectedPrimaryProduct']=$RequiredPrimaryProduct
 $result['AnalyzerVersion']='__ANALYZER_VERSION__'
+$result['VbScriptRequired']=0; $result['VbScriptVerified']=0; $result['VbScriptUnavailableObserved']=$false
 $result['NetFx3Provisioning']=[ordered]@{Status='Not required';Evidence='';Detail='';Attempted=$false;Provisioned=$false;RuntimeVerified=$false;RequiresFullWindowsVM=$false;RestartNeeded=$false;ExitCode=$null}
 $checkpoint='C:\InstallerOutput\install-analysis.checkpoint.json'
 $debugLog='C:\InstallerOutput\analysis-debug.jsonl'
@@ -1711,6 +1717,8 @@ try {
     $script:UseGintPrerequisites=$RequiredPrimaryProduct -eq 'gINT' -and -not [string]::IsNullOrWhiteSpace($netFxEvidence)
     if($script:UseGintPrerequisites){Ensure-GintWindowsCatalog;Ensure-GintVbScript}
     Ensure-NetFx3 $netFxEvidence
+    $vbScriptActions = if ($script:MsiStaticMetadata) { [int]$script:MsiStaticMetadata.VbScriptActions } else { 0 }
+    if ($vbScriptActions -ne 0) { Ensure-SandboxVbScript $vbScriptActions }
     if($IsVirtualBoxReducedProfile){
       $result.DeploymentMechanism='VirtualBox 7.2.22 core, USB and bridged networking'
       $SilentInstallArguments=(Get-Content -LiteralPath $VirtualBoxProfileFile -Raw).Trim()
@@ -2395,6 +2403,17 @@ try {
     }
 } catch {
   $result.ValidationError=$_.Exception.Message
+  $vbScriptError = (Test-VbScriptMsiError $result.ValidationError) -or $result.VbScriptUnavailableObserved
+  if(-not $vbScriptError -and $InstallerKind -eq 'Msi'){
+    $vbScriptError = [bool](Get-Content -LiteralPath 'C:\InstallerOutput\msi-install.log' -Tail 4000 -ErrorAction SilentlyContinue |
+        Where-Object { Test-VbScriptMsiError $_ } | Select-Object -First 1)
+  }
+  if($vbScriptError){
+    $result.VbScriptUnavailableObserved=$true
+    if($result.ValidationError -notmatch '2738'){
+      $result.ValidationError='PREREQUISITE REQUIRED: Windows Installer could not access the VBScript runtime (2738). '+$result.ValidationError
+    }
+  }
   # Preserve the identity left by a rejected/partial attempt without turning it into proof.
   try {
     $result.NewUninstallEntries=@(Get-UninstallSnapshot | Where-Object {$_.Key -notin $beforeKeys})

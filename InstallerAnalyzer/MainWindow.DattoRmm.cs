@@ -31,6 +31,8 @@ public partial class MainWindow
         DattoStatusText.Text = _result is null ? "Select an installer to prepare a Datto component." : reason ?? (DattoRmmDeploymentService.RequiresPreinstalledNetFx3(_installAnalysis)
             ? "Ready to export. The Install job requires .NET Framework 3.5 on each target device."
             : "Sandbox-validated package ready to export. Datto RMM tenant execution has not been verified.");
+        if (_dattoScripts is not null && DattoRmmDeploymentService.TargetVbScriptNotice(_result!, _installAnalysis!) is { Length: > 0 } vbScriptNotice)
+            DattoStatusText.Text += " " + vbScriptNotice;
         DattoNextActionButton.Content = _result is null ? "Open Analyze" : "Open Sandbox";
         DattoNextActionButton.Visibility = _result is null || !LifecycleValidationService.IsComplete(_installAnalysis)
             ? Visibility.Visible : Visibility.Collapsed;
@@ -43,7 +45,7 @@ public partial class MainWindow
             2 => _dattoScripts.Install,
             3 => _dattoScripts.Detection,
             4 => _dattoScripts.Uninstall,
-            5 => DattoRmmDeploymentService.Instructions,
+            5 => DattoRmmDeploymentService.SetupInstructions(_result!, _installAnalysis!),
             _ => _dattoScripts.Launcher
         };
         SetHighlightedScript(DattoScriptBox, script);

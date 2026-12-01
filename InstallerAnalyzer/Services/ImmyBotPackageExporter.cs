@@ -35,6 +35,12 @@ public static class ImmyBotPackageExporter
             {
                 foreach (var file in Directory.EnumerateFiles(temp, "*", SearchOption.AllDirectories))
                     zip.CreateEntryFromFile(file, Path.GetRelativePath(temp, file).Replace('\\', '/'), CompressionLevel.Optimal);
+                var vbScriptNotice = VbScriptDeployment.Notice(VbScriptDeployment.Required(proof));
+                if (vbScriptNotice.Length > 0)
+                {
+                    using var notes = new StreamWriter(zip.CreateEntry("Prerequisites.txt").Open());
+                    notes.WriteLine(vbScriptNotice);
+                }
                 if (archive is not null)
                 {
                     using var source = archive.OpenVerified();

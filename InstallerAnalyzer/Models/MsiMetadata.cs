@@ -1,5 +1,7 @@
 namespace InstallerAnalyzer.Models;
 
+[Flags] public enum VbScriptArchitectures { None = 0, X86 = 1, X64 = 2 }
+
 public sealed class MsiMetadata
 {
     public string Status { get; set; } = "Not read";
@@ -8,6 +10,7 @@ public sealed class MsiMetadata
     public string ProductVersion { get; set; } = "";
     public string ProductCode { get; set; } = "";
     public string UpgradeCode { get; set; } = "";
+    public VbScriptArchitectures VbScriptActions { get; set; }
     public string Platform { get; set; } = "";
     public List<MsiLaunchCondition> LaunchConditions { get; set; } = new();
     public List<string> HiddenProperties { get; set; } = new();

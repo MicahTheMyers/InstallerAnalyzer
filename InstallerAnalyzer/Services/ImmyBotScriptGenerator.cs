@@ -8,13 +8,14 @@ public static class ImmyBotScriptGenerator
     {
         if (r.Kind == InstallerKind.AutodeskOdis && r.Archive is null)
             return "# " + AutodeskOdisDeployment.ImageInstructions;
-        if (r.Archive is null) return GenerateInstall(r, arguments, appName, proof);
+        var prerequisite = VbScriptDeployment.Preflight(VbScriptDeployment.Required(proof, r));
+        if (r.Archive is null) return prerequisite + GenerateInstall(r, arguments, appName, proof);
         if (r.Archive.DeploymentBlockReason(proof) is { } reason)
             return "# " + reason;
         if (Project2007Deployment.Matches(r.Archive, proof))
             return Project2007Deployment.Generate(r.Archive, proof!, uninstall: false);
         var validatedArguments = proof!.CombinedSilentArguments ?? proof.BaseSilentArguments ?? "";
-        return r.Archive.WrapInstallScript(GenerateInstall(r, validatedArguments, "Validated application", proof));
+        return prerequisite + r.Archive.WrapInstallScript(GenerateInstall(r, validatedArguments, "Validated application", proof));
     }
 
     private static string GenerateInstall(AnalysisResult r, string arguments, string appName, InstallAnalysis? proof)
@@ -215,6 +216,13 @@ if ($versions.Count -eq 1) { $versions[0] }
     }
 
     public static string GenerateUninstall(UninstallEntry? e, string appName, InstallAnalysis? analysis = null, InstallerArchive? archive = null)
+    {
+        var script = GenerateUninstallCore(e, appName, analysis, archive);
+        return analysis?.SilentUninstallValidated == true && e is not null && e.Key == analysis.PrimaryKey && !string.IsNullOrWhiteSpace(analysis.UninstallCandidate)
+            ? VbScriptDeployment.Preflight(VbScriptDeployment.Required(analysis)) + script : script;
+    }
+
+    private static string GenerateUninstallCore(UninstallEntry? e, string appName, InstallAnalysis? analysis = null, InstallerArchive? archive = null)
     {
         if (archive?.DeploymentBlockReason(analysis) is { } reason) return "# " + reason;
         if (archive is not null && Project2007Deployment.Matches(archive, analysis))

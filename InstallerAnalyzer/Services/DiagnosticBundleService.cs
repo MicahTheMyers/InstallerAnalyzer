@@ -14,7 +14,7 @@ public static class DiagnosticBundleService
     private static readonly HashSet<string> Allowed = new(StringComparer.OrdinalIgnoreCase)
     {
         "install-analysis.json", "install-analysis.checkpoint.json", "regression-result.json",
-        "analysis-debug.jsonl", "analysis-heartbeat.txt", "analysis-progress.json", "timeout-settings.json", "sandbox-script.json", "msi-install.log", "msi-uninstall-initial.log", "msi-uninstall-final.log",
+        "analysis-debug.jsonl", "analysis-heartbeat.txt", "analysis-progress.json", "timeout-settings.json", "sandbox-script.json", "msi-install.log", "vbscript-servicing.txt", "vbscript-probe-1.txt", "vbscript-probe-2.txt", "msi-uninstall-initial.log", "msi-uninstall-final.log",
         "iss-install-replay.log", "iss-uninstall-replay.log",
         "component-deployment.json", "sandbox-compatibility.json", "sandbox-compatibility-refresh.txt", "sandbox-host-startup.json", "sandbox-guest-startup.json", "sandbox-guest-startup-error.txt",
         "app-control-evidence.json",

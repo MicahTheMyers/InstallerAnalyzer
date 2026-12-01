@@ -28,6 +28,8 @@ public static class FailureClassificationService
         { category = FailureCategory.ApplicationControlBlocked; owner = "Environment"; }
         else if (proof?.NetFx3Provisioning.RestartNeeded == true)
         { category = FailureCategory.RebootRequired; owner = "Environment"; }
+        else if (proof?.VbScriptUnavailableObserved == true)
+        { category = FailureCategory.PrerequisiteMissing; owner = "Environment"; }
         else if (proof?.NetFx3Provisioning.RequiresFullWindowsVM == true || proof?.NetFx3Provisioning.Blocked == true)
         { category = FailureCategory.PrerequisiteMissing; owner = "Environment"; }
         else if (lower.Contains("sandbox environment") || hostStage == "Sandbox startup")

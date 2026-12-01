@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         xmlns:models="clr-namespace:InstallerAnalyzer.Models"
+        xmlns:sys="clr-namespace:System;assembly=mscorlib"
         xmlns:local="clr-namespace:InstallerAnalyzer"
         Title="Installer Analyzer for ImmyBot" Height="900" Width="1240" MinHeight="760" MinWidth="1060"
         WindowStyle="None" ResizeMode="CanResize" Background="{DynamicResource Bg}"
@@ -197,6 +198,14 @@
         </Setter.Value>
       </Setter>
     </Style>
+    <Style x:Key="EditorScrollBar" TargetType="ScrollBar" BasedOn="{StaticResource {x:Type ScrollBar}}">
+      <Style.Resources>
+        <!-- WPF Track uses half of each metric as the minimum thumb slot. Match the 24 DIP thumb. -->
+        <sys:Double x:Key="{x:Static SystemParameters.VerticalScrollBarButtonHeightKey}">48</sys:Double>
+        <sys:Double x:Key="{x:Static SystemParameters.HorizontalScrollBarButtonWidthKey}">48</sys:Double>
+      </Style.Resources>
+      <Setter Property="Background" Value="{DynamicResource Border}"/>
+    </Style>
     <Style x:Key="EditorScrollViewer" TargetType="ScrollViewer">
       <Setter Property="Template">
         <Setter.Value>
@@ -209,16 +218,16 @@
                                       CanContentScroll="{TemplateBinding CanContentScroll}" Margin="{TemplateBinding Padding}"
                                       ClipToBounds="True"/>
               <ScrollBar x:Name="PART_VerticalScrollBar" Grid.Row="0" Grid.Column="1" Orientation="Vertical"
-                         Style="{StaticResource {x:Type ScrollBar}}" Minimum="0" Maximum="{TemplateBinding ScrollableHeight}"
+                         Style="{StaticResource EditorScrollBar}" Minimum="0" Maximum="{TemplateBinding ScrollableHeight}"
                          ViewportSize="{TemplateBinding ViewportHeight}"
                          Value="{Binding VerticalOffset, RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay}"
                          Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
               <ScrollBar x:Name="PART_HorizontalScrollBar" Grid.Row="1" Grid.Column="0" Orientation="Horizontal"
-                         Style="{StaticResource {x:Type ScrollBar}}" Minimum="0" Maximum="{TemplateBinding ScrollableWidth}"
+                         Style="{StaticResource EditorScrollBar}" Minimum="0" Maximum="{TemplateBinding ScrollableWidth}"
                          ViewportSize="{TemplateBinding ViewportWidth}"
                          Value="{Binding HorizontalOffset, RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay}"
                          Visibility="{TemplateBinding ComputedHorizontalScrollBarVisibility}"/>
-              <Border x:Name="ScrollCorner" Grid.Row="1" Grid.Column="1" Background="{DynamicResource ScrollTrackBg}"/>
+              <Border x:Name="ScrollCorner" Grid.Row="1" Grid.Column="1" Background="{DynamicResource Border}"/>
             </Grid>
           </ControlTemplate>
         </Setter.Value>

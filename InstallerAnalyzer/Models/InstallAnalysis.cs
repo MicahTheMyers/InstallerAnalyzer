@@ -12,6 +12,9 @@ public sealed class InstallAnalysis
     public List<string> BootstrapperActiveProcesses { get; set; } = new();
     public string BootstrapperPrerequisiteLogStatus { get; set; } = "";
     public SandboxCompatibilityEvidence SandboxCompatibility { get; set; } = new();
+    public VbScriptArchitectures VbScriptRequired { get; set; }
+    public VbScriptArchitectures VbScriptVerified { get; set; }
+    public bool VbScriptUnavailableObserved { get; set; }
     public NetFx3Provisioning NetFx3Provisioning { get; set; } = new();
     public AppControlEvidence AppControl { get; set; } = new();
     public AppControlEvidence BootstrapperChildAppControl { get; set; } = new();

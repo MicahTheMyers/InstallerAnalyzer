@@ -45,6 +45,26 @@ internal static class DattoRmmChecks
             using var metadata=new StreamReader(archive.GetEntry("component-settings.json")!.Open());using var json=JsonDocument.Parse(metadata.ReadToEnd());
             check(!json.RootElement.GetProperty("DattoTenantValidated").GetBoolean() && json.RootElement.GetProperty("InputVariable").GetProperty("Default").GetString()=="Detect","Datto metadata defaults to detection and keeps tenant validation false");
         }
+        proof.VbScriptRequired = VbScriptArchitectures.X86 | VbScriptArchitectures.X64;
+        var vbDatto = DattoRmmDeploymentService.Generate(source, entry, proof, null);
+        var vbImmy = ImmyBotScriptGenerator.Generate(source, proof.CombinedSilentArguments!, "Fixture", proof);
+        var vbDattoZip = Path.Combine(folder, "vbscript-datto.zip");
+        var vbImmyZip = Path.Combine(folder, "vbscript-immy.zip");
+        DattoRmmDeploymentService.Export(vbDattoZip, source, entry, proof, null);
+        ImmyBotPackageExporter.Export(vbImmyZip, path, null, null, proof: proof);
+        using (var dattoArchive = ZipFile.OpenRead(vbDattoZip))
+        using (var immyArchive = ZipFile.OpenRead(vbImmyZip))
+        using (var dattoNotes = new StreamReader(dattoArchive.GetEntry("README.md")!.Open()))
+        using (var immyNotes = new StreamReader(immyArchive.GetEntry("Prerequisites.txt")!.Open()))
+        {
+            const string requirement = "Requires 32-bit and 64-bit VBScript";
+            check(dattoNotes.ReadToEnd().Contains(requirement) && immyNotes.ReadToEnd().Contains(requirement),
+                "Datto and ImmyBot exported packages explain the validated VBScript architectures");
+            check(vbDatto.Install.Contains("'Registry32', 'Registry64'") && vbImmy.Contains(requirement) &&
+                !vbDatto.Detection.Contains(requirement) && !vbDatto.Install.Contains("Add-Capability"),
+                "Deployment checks VBScript machine registration without changing Windows features or detection");
+        }
+        proof.VbScriptRequired = VbScriptArchitectures.None;
         File.WriteAllText(path,"changed source");var before=File.ReadAllBytes(zip);bool rejected=false;
         try{DattoRmmDeploymentService.Export(zip,source,entry,proof,null);}catch(InvalidDataException){rejected=true;}
         check(rejected && before.SequenceEqual(File.ReadAllBytes(zip)),"Datto refuses changed source bytes without replacing an existing kit");

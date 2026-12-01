@@ -47,7 +47,9 @@ $unchanged=(Get-FileHash -LiteralPath $file).Hash -eq 'A194D3BE94FEDA1170AC91F99
 if($after.Status -ne 'Valid' -or $after.SignatureType -ne 'Catalog' -or -not $unchanged){throw 'Windows catalog index repair did not restore the original component signature.'}
 Write-Checkpoint 'gINT: Microsoft Windows catalog signature verified'
 }
-function Test-GintVbScript {
+function Test-VbScriptRuntime([int]$architecture) {
+    if($architecture -eq 2 -and -not [Environment]::Is64BitOperatingSystem){return $false}
+    $systemDirectory=if($architecture -eq 1 -and [Environment]::Is64BitOperatingSystem){'SysWOW64'}else{'System32'}
     $folder=Join-Path $env:TEMP ('InstallerAnalyzer-VbsProbe-'+[guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $folder | Out-Null
     $probe=Join-Path $folder 'probe.vbs'
@@ -58,7 +60,9 @@ function Test-GintVbScript {
         'result.WriteLine "VBScript runtime OK"'
         'result.Close'
     ) | Set-Content -LiteralPath $probe -Encoding Ascii
-    $run=Invoke-NetFx3Command ($env:WINDIR+'\SysWOW64\cscript.exe') ('//NoLogo //B "'+$probe+'"') 'gint-vbscript-probe.txt' 20
+    $scriptHost=Join-Path $env:WINDIR ($systemDirectory+'\cscript.exe')
+    if(-not (Test-Path -LiteralPath $scriptHost -PathType Leaf)){return $false}
+    $run=Invoke-NetFx3Command $scriptHost ('//NoLogo //B "'+$probe+'"') ('vbscript-probe-'+$architecture+'.txt') 20 'VBScript'
     return $run.ExitCode -eq 0 -and (Test-Path -LiteralPath $marker) -and ([IO.File]::ReadAllText($marker).Trim() -eq 'VBScript runtime OK')
 }
 function Get-GintVbScriptSource {
@@ -114,23 +118,38 @@ Microsoft-Windows-VBSCRIPT-FoD-Package~31bf3856ad364e35~wow64~~.cab|5489135616|2
     }
     return $source
 }
-function Ensure-GintVbScript {
+function Ensure-GintVbScript { Ensure-SandboxVbScript 1 }
+function Ensure-SandboxVbScript([int]$architectures) {
     if(-not(Test-Path 'C:\InstallerInput\Record-Iss.ps1') -or (Get-CimInstance Win32_ComputerSystem).Model -ne 'Virtual Machine'){
         throw 'PREREQUISITE REQUIRED: VBScript provisioning requires a Sandbox guest.'
     }
-    Write-Checkpoint 'gINT: verifying 32-bit VBScript'
-    if(-not(Test-GintVbScript)){
-        if([Environment]::OSVersion.Version.Build -ne 26100 -or $env:PROCESSOR_ARCHITECTURE -ne 'AMD64' -or (Get-UICulture).Name -ne 'en-US'){
-            throw 'PREREQUISITE REQUIRED: The preview VBScript source supports Windows 11 24H2, x64, en-US.'
+    $result.VbScriptRequired=[int]$result.VbScriptRequired -bor $architectures
+    foreach($architecture in @(1,2)){
+        if(($architectures -band $architecture) -eq 0 -or ([int]$result.VbScriptVerified -band $architecture) -ne 0){continue}
+        $label=if($architecture -eq 1){'32-bit'}else{'64-bit'}
+        Write-Checkpoint ('VBScript: verifying '+$label+' runtime')
+        if(-not(Test-VbScriptRuntime $architecture)){
+            $arguments='/Online /Add-Capability /CapabilityName:VBSCRIPT /NoRestart /English'
+            if([Environment]::OSVersion.Version.Build -eq 26100 -and $env:PROCESSOR_ARCHITECTURE -eq 'AMD64' -and (Get-UICulture).Name -eq 'en-US'){
+                Write-Checkpoint 'VBScript: preparing runtime from Microsoft feature media'
+                try {
+                    $source=Get-GintVbScriptSource
+                    $arguments+=' /Source:"'+$source+'" /LimitAccess'
+                } catch {
+                    Write-DebugEvent 'VBScript feature media unavailable; using Windows servicing' ([PSCustomObject]@{Detail=$_.Exception.Message})
+                }
+            }
+            $run=Invoke-NetFx3Command ($env:WINDIR+'\System32\dism.exe') $arguments 'vbscript-servicing.txt' 300 'VBScript'
+            if($run.ExitCode -notin @(0,3010) -or -not(Test-VbScriptRuntime $architecture)){
+                throw ('PREREQUISITE REQUIRED: '+$label+' VBScript could not be verified after provisioning. DISM exit '+$run.ExitCode+'. See vbscript-servicing.txt.')
+            }
         }
-        Write-Checkpoint 'gINT: preparing VBScript from Microsoft feature media'
-        $source=Get-GintVbScriptSource
-        $run=Invoke-NetFx3Command ($env:WINDIR+'\System32\dism.exe') ('/Online /Add-Capability /CapabilityName:VBSCRIPT /Source:"'+$source+'" /LimitAccess /NoRestart') 'gint-vbscript-servicing.txt' 300
-        if($run.ExitCode -ne 0 -or -not(Test-GintVbScript)){
-            throw ('PREREQUISITE REQUIRED: VBScript provisioning or execution failed. DISM exit '+$run.ExitCode+'. See gint-vbscript-servicing.txt.')
-        }
+        $result.VbScriptVerified=[int]$result.VbScriptVerified -bor $architecture
+        Write-Checkpoint ('VBScript: '+$label+' runtime verified')
     }
-    Write-Checkpoint 'gINT: 32-bit VBScript verified'
+}
+function Test-VbScriptMsiError([string]$line) {
+    return $line -match '(?i)\berror\s+code\s+is\s+2738\b|\berror\s+2738\b[.:]?\s*$|\bCould not access VBScript run time for custom action\b'
 }
 function Test-GintSignedNetFx3Runtime {
     $file=Join-Path $env:WINDIR 'Microsoft.NET\Framework\v3.5\MSBuild.exe'

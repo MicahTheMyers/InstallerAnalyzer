@@ -33,6 +33,28 @@ public sealed class InstallerDetector
         var result = AnalyzeCore(path, archive);
         result.Archive = archive;
         result.Identity = InstallerIdentityService.Inspect(path);
+        if (result.Kind == InstallerKind.InstallShield)
+        {
+            var subtype = InstallShieldProfile.IsVerifiedMitel(result.Identity.Sha256) ? InstallShieldSubtype.BasicMsi :
+                archive is not null ? archive.InstallShieldSubtype : InstallShieldProfile.FromDirectory(path);
+            result.InstallShieldSubtype = subtype;
+            if (subtype == InstallShieldSubtype.BasicMsi)
+            {
+                result.NeedsIss = false;
+                result.SuggestedArguments = InstallShieldProfile.BasicMsiArguments;
+                result.Evidence.Add("InstallShield Basic MSI: use Windows Installer quiet arguments. A setup.iss response file is not used.");
+            }
+            else if (subtype == InstallShieldSubtype.InstallScript)
+            {
+                result.NeedsIss = true;
+                result.SuggestedArguments = "/s /f1`\"$ResponseFile`\"";
+                result.Evidence.Add("InstallShield InstallScript: setup.ini declares a script-driven MSI. Record a setup.iss response file.");
+            }
+            else
+            {
+                result.Evidence.Add("InstallShield subtype could not be determined from package metadata. Verify response-file mode in Sandbox.");
+            }
+        }
         if (result.Kind == InstallerKind.Msi)
         {
             var metadata = MsiMetadataService.Read(path); result.Identity.Msi = metadata;
@@ -41,6 +63,8 @@ public sealed class InstallerDetector
             if (metadata.ProductVersion.Length > 0) result.FileVersion = metadata.ProductVersion;
             if (metadata.Platform.Length > 0) result.Architecture = metadata.Platform;
             result.Evidence.Add("MSI metadata: " + metadata.Status + ". ProductCode " + metadata.ProductCode + "; UpgradeCode " + metadata.UpgradeCode);
+            if (metadata.VbScriptActions != VbScriptArchitectures.None)
+                result.Evidence.Add("MSI declares VBScript custom actions (" + VbScriptDeployment.ArchitectureNames(metadata.VbScriptActions) + "). Sandbox checks the script engine.");
             foreach (var condition in metadata.LaunchConditions.Take(12)) result.Evidence.Add("Declared MSI launch condition: " + condition.Condition + " — " + condition.Description);
         }
         return result;

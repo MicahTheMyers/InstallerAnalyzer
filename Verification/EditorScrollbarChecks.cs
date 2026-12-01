@@ -59,7 +59,7 @@ internal static class EditorScrollbarChecks
                 check(contentRect.Right <= verticalRect.Left + 1 && contentRect.Bottom <= horizontalRect.Top + 1 &&
                       horizontalRect.Right <= verticalRect.Left + 1 && verticalRect.Bottom <= horizontalRect.Top + 1,
                     theme + " scrollbar tracks and text viewport occupy separate space");
-                check(((SolidColorBrush)corner.Background).Color == ((SolidColorBrush)window.Resources["ScrollTrackBg"]).Color,
+                check(((SolidColorBrush)corner.Background).Color == ((SolidColorBrush)window.Resources["Border"]).Color,
                     theme + " scrollbar corner matches the active theme");
                 view.ScrollToHorizontalOffset(0); view.ScrollToVerticalOffset(0); Layout();
                 var left = hTrack.Thumb.TranslatePoint(new Point(), hTrack).X;
@@ -79,6 +79,34 @@ internal static class EditorScrollbarChecks
                     theme + " scrollbar thumbs stay inside the tracks at the end of the script");
                 details.Add($"{theme}: viewport={contentRect}; horizontal={horizontalRect}; vertical={verticalRect}");
             }
+            editor.Text = "# " + new string('x', 12000) + "\n" + string.Join("\n", Enumerable.Repeat("# line", 4000));
+            Layout();
+            var longScriptView = (ScrollViewer)editor.Template.FindName("PART_ScrollViewer", editor);
+            longScriptView.ScrollToTop();
+            longScriptView.ScrollToLeftEnd();
+            Layout();
+            var longVerticalBar = (ScrollBar)longScriptView.Template.FindName("PART_VerticalScrollBar", longScriptView);
+            var longHorizontalBar = (ScrollBar)longScriptView.Template.FindName("PART_HorizontalScrollBar", longScriptView);
+            var longVerticalTrack = (Track)longVerticalBar.Template.FindName("PART_Track", longVerticalBar);
+            var longHorizontalTrack = (Track)longHorizontalBar.Template.FindName("PART_Track", longHorizontalBar);
+            check(longVerticalTrack.ActualHeight >= longScriptView.ActualHeight - longHorizontalBar.ActualHeight - 1 &&
+                  longHorizontalTrack.ActualWidth >= longScriptView.ActualWidth - longVerticalBar.ActualWidth - 1,
+                "Long editor scripts render both full-length scrollbar tracks");
+            var verticalThumbSlot = LayoutInformation.GetLayoutSlot(longVerticalTrack.Thumb);
+            var horizontalThumbSlot = LayoutInformation.GetLayoutSlot(longHorizontalTrack.Thumb);
+            details.Add($"Long-script thumb slots: vertical {verticalThumbSlot.Height:F1}, horizontal {horizontalThumbSlot.Width:F1}");
+            check(verticalThumbSlot.Height >= 24 && horizontalThumbSlot.Width >= 24,
+                "The track reserves a full draggable thumb for very long scripts");
+            check(longVerticalBar.Visibility == Visibility.Visible && longHorizontalBar.Visibility == Visibility.Visible &&
+                  ((SolidColorBrush)longVerticalBar.Background).Color == ((SolidColorBrush)window.Resources["Border"]).Color &&
+                  ((SolidColorBrush)longHorizontalBar.Background).Color == ((SolidColorBrush)window.Resources["Border"]).Color,
+                "Both rails remain visible against the editor background with very long scripts");
+            longScriptView.ScrollToBottom();
+            Layout();
+            var bottomSlot = LayoutInformation.GetLayoutSlot(longVerticalTrack.Thumb);
+            check(Math.Abs(bottomSlot.Bottom - longVerticalTrack.ActualHeight) <= 1 &&
+                  Math.Abs(longScriptView.VerticalOffset - longScriptView.ScrollableHeight) <= 1,
+                "The full vertical thumb reaches the end of a very long script");
             editor.Text = "# short script";
             Layout();
             var shortView = (ScrollViewer)editor.Template.FindName("PART_ScrollViewer", editor);

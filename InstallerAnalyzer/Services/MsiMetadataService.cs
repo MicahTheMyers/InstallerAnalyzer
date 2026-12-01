@@ -24,6 +24,12 @@ public static class MsiMetadataService
             data.ProductName = properties.GetValueOrDefault("ProductName", ""); data.Manufacturer = properties.GetValueOrDefault("Manufacturer", "");
             data.ProductVersion = properties.GetValueOrDefault("ProductVersion", ""); data.ProductCode = properties.GetValueOrDefault("ProductCode", "");
             data.UpgradeCode = properties.GetValueOrDefault("UpgradeCode", ""); data.Platform = ReadPlatform(database);
+            foreach (var action in Query(database, "SELECT `Type` FROM `CustomAction`", 1, 4096))
+            {
+                // Mask scheduling and execution options. 0x1000 selects the 64-bit script engine.
+                if (int.TryParse(action[0], out var type) && (type & 0x3f) is 6 or 22 or 38 or 54)
+                    data.VbScriptActions |= (type & 0x1000) != 0 ? VbScriptArchitectures.X64 : VbScriptArchitectures.X86;
+            }
             var hidden = properties.GetValueOrDefault("MsiHiddenProperties", "").Split(';', StringSplitOptions.RemoveEmptyEntries);
             data.HiddenProperties = hidden.Take(256).ToList(); data.HiddenPropertiesTruncated = hidden.Length > 256;
             data.LaunchConditions = Query(database, "SELECT `Condition`,`Description` FROM `LaunchCondition`", 2, 64)

@@ -18,6 +18,10 @@ internal static class PrerequisiteFileChecks
             database = ((dynamic)engine!).OpenDatabase(msiPath, 3);
             foreach (var sql in new[] {
                 "CREATE TABLE `Property` (`Property` CHAR(72) NOT NULL, `Value` CHAR(0) PRIMARY KEY `Property`)",
+                "CREATE TABLE `CustomAction` (`Action` CHAR(72) NOT NULL, `Type` SHORT NOT NULL, `Source` CHAR(72), `Target` CHAR(0) PRIMARY KEY `Action`)",
+                "INSERT INTO `CustomAction` (`Action`,`Type`) VALUES ('UseLegacyScript', 1062)",
+                "INSERT INTO `CustomAction` (`Action`,`Type`) VALUES ('UseNativeScript', 4102)",
+                "INSERT INTO `CustomAction` (`Action`,`Type`) VALUES ('IgnoreJScript', 4101)",
                 "CREATE TABLE `AppSearch` (`Property` CHAR(72) NOT NULL, `Signature_` CHAR(72) PRIMARY KEY `Property`)",
                 "CREATE TABLE `DrLocator` (`Signature_` CHAR(72) NOT NULL, `Parent` CHAR(72), `Path` CHAR(255), `Depth` SHORT PRIMARY KEY `Signature_`)",
                 "CREATE TABLE `Signature` (`Signature` CHAR(72) NOT NULL, `FileName` CHAR(255), `MinVersion` CHAR(20), `MaxVersion` CHAR(20), `MinSize` LONG, `MaxSize` LONG, `MinDate` LONG, `MaxDate` LONG, `Languages` CHAR(255) PRIMARY KEY `Signature`)",
@@ -39,6 +43,7 @@ internal static class PrerequisiteFileChecks
         var before = SHA256.HashData(File.ReadAllBytes(msiPath));
         var metadata = MsiMetadataService.Read(msiPath);
         check(metadata.Status == "Read-only metadata" && metadata.FileSearches.Single().File?.MinSize == "7" && metadata.FileSearches[0].File?.MinVersion == "1.2.3", "Real MSI table reader preserves declared file search criteria");
+        check(metadata.VbScriptActions == (VbScriptArchitectures.X86 | VbScriptArchitectures.X64), "Real MSI metadata reports the bitness of declared VBScript custom actions");
         check(metadata.DirectoryLocators.Single().Path == @"C:\Fixture" && before.SequenceEqual(SHA256.HashData(File.ReadAllBytes(msiPath))), "MSI metadata collection leaves fixture database bytes unchanged");
         var proof = new InstallAnalysis { PrerequisiteFiles = [
             new() { Property = "ABSENT_RUNTIME", Present = false, SignatureMatched = false, Target = @"C:\Fixture\missing.dll" },
