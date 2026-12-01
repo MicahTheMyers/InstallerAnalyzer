@@ -1,5 +1,5 @@
 #define MyAppName "Installer Analyzer for ImmyBot"
-#define MyAppVersion "0.14.32"
+#define MyAppVersion "0.14.33"
 #define MyAppPublisher "InstallerAnalyzer"
 #define MyAppURL "https://github.com/MicahTheMyers/InstallerAnalyzer"
 #define MyAppExeName "InstallerAnalyzer.exe"
@@ -27,6 +27,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 CloseApplications=yes
 RestartApplications=yes
+SetupLogging=yes
 VersionInfoVersion={#MyAppVersion}.0
 VersionInfoProductName={#MyAppName}
 VersionInfoProductVersion={#MyAppVersion}
@@ -49,17 +50,4 @@ Filename: "{app}\{#MyAppExeName}"; Description: "Launch Installer Analyzer"; Fla
 Filename: "{app}\{#MyAppExeName}"; Flags: nowait runasoriginaluser skipifnotsilent; Check: ReopenAfterUpdate
 
 [Code]
-function ReopenAfterUpdate: Boolean;
-var
-  Index: Integer;
-begin
-  Result := False;
-  for Index := 1 to ParamCount do
-  begin
-    if CompareText(ParamStr(Index), '/IAREOPEN') = 0 then
-    begin
-      Result := True;
-      Exit;
-    end;
-  end;
-end;
+#include "UpdateHandoff.iss"
