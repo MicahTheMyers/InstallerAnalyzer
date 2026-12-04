@@ -5,7 +5,7 @@
         xmlns:models="clr-namespace:InstallerAnalyzer.Models"
         xmlns:sys="clr-namespace:System;assembly=mscorlib"
         xmlns:local="clr-namespace:InstallerAnalyzer"
-        Title="Installer Analyzer for ImmyBot" Height="900" Width="1240" MinHeight="760" MinWidth="1060"
+        Title="Installer Analyzer" Height="900" Width="1240" MinHeight="760" MinWidth="1060"
         WindowStyle="None" ResizeMode="CanResize" Background="{DynamicResource Bg}"
         AllowDrop="True" Drop="Window_Drop" DragOver="Window_DragOver">
   <shell:WindowChrome.WindowChrome>
@@ -331,7 +331,7 @@
       <Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition Height="*"/><RowDefinition Height="38"/></Grid.RowDefinitions>
       <Grid Grid.Row="0" Background="{DynamicResource Sidebar}" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="48"/><ColumnDefinition Width="48"/><ColumnDefinition Width="48"/></Grid.ColumnDefinitions>
-        <DockPanel VerticalAlignment="Center" Margin="14,0,8,0"><Image Source="Assets/logo.png" Width="25" Height="25" Margin="0,0,9,0"/><TextBlock Text="Installer Analyzer for ImmyBot" TextTrimming="CharacterEllipsis" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/></DockPanel>
+        <DockPanel VerticalAlignment="Center" Margin="14,0,8,0"><Image Source="Assets/logo.png" Width="25" Height="25" Margin="0,0,9,0"/><TextBlock Text="Installer Analyzer" TextTrimming="CharacterEllipsis" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/></DockPanel>
         <Button Grid.Column="2" Content="—" Background="Transparent" BorderBrush="Transparent" Click="Minimize_Click" shell:WindowChrome.IsHitTestVisibleInChrome="True"/><Button Grid.Column="3" Content="□" Background="Transparent" BorderBrush="Transparent" Click="Maximize_Click" shell:WindowChrome.IsHitTestVisibleInChrome="True"/><Button Grid.Column="4" Content="×" FontSize="18" Background="Transparent" BorderBrush="Transparent" Click="Close_Click" shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
       </Grid>
 
@@ -489,7 +489,7 @@
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
             <StackPanel Margin="0,0,0,14"><TextBlock Text="Datto RMM" FontSize="22" FontWeight="Bold"/><TextBlock Text="Create a component from validated machine-wide installation and removal strategies." Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,5,0,0"/></StackPanel>
             <WrapPanel Grid.Row="1" Margin="0,0,0,8">
-              <ComboBox x:Name="DattoScriptKindBox" SelectedIndex="0" SelectionChanged="DattoScriptKind_Changed" MinWidth="240" Margin="0,0,8,4"><ComboBoxItem Content="Component launcher (Batch)"/><ComboBoxItem Content="PowerShell payload"/><ComboBoxItem Content="Install commands"/><ComboBoxItem Content="Detection"/><ComboBoxItem Content="Uninstall commands"/><ComboBoxItem Content="Setup instructions"/></ComboBox>
+              <ComboBox x:Name="DattoScriptKindBox" SelectedIndex="1" SelectionChanged="DattoScriptKind_Changed" MinWidth="240" Margin="0,0,8,4"><ComboBoxItem Content="Component launcher (Batch)"/><ComboBoxItem Content="PowerShell payload"/><ComboBoxItem Content="Install commands"/><ComboBoxItem Content="Detection"/><ComboBoxItem Content="Uninstall commands"/><ComboBoxItem Content="Setup instructions"/></ComboBox>
               <Button x:Name="DattoCopyButton" Content="Copy Preview" Click="CopyDattoScript_Click" IsEnabled="False" Margin="0,0,8,4"/>
               <Button x:Name="DattoExportButton" Content="Export Component Kit" Style="{StaticResource PrimaryButton}" Click="ExportDatto_Click" IsEnabled="False" Margin="0,0,0,4"/>
             </WrapPanel>
@@ -657,7 +657,7 @@
           </StackPanel></ScrollViewer></Grid>
 
           <Grid x:Name="AboutPage" Visibility="Collapsed" Margin="34,28"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions><TextBlock Text="About" FontSize="30" FontWeight="Bold"/><ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,16,0,0"><StackPanel MaxWidth="620" HorizontalAlignment="Left">
-<Border Style="{StaticResource CardStyle}" Margin="0,0,0,14"><StackPanel Orientation="Horizontal"><Image Source="Assets/logo.png" Width="90" Height="90" Margin="0,0,20,0"/><StackPanel VerticalAlignment="Center"><TextBlock Text="Installer Analyzer for ImmyBot" FontSize="20" FontWeight="Bold"/><Button x:Name="AboutVersionText" Click="AboutVersion_Click" Style="{StaticResource AboutVersionButton}" Margin="0,7,0,0"/><local:AiMessageText FormattedText="[GitHub repository](https://github.com/MicahTheMyers/InstallerAnalyzer)" Margin="0,5,0,0"/></StackPanel></StackPanel></Border><Border x:Name="GitHubUpdateAbout" Style="{StaticResource CardStyle}"><StackPanel><TextBlock Text="Updates" FontSize="18" FontWeight="SemiBold"/><TextBlock x:Name="UpdateStatusText" Text="Click Check for Updates to query GitHub Releases." Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,8,0,14"/><StackPanel Orientation="Horizontal"><Button x:Name="CheckUpdateButton" Content="Check for Updates" Click="CheckForUpdates_Click" Margin="0,0,8,0"/><Button x:Name="InstallUpdateButton" Style="{StaticResource PrimaryButton}" Content="Download &amp; Install Update" Click="InstallUpdate_Click" IsEnabled="False"/></StackPanel><local:AiMessageText x:Name="ReleaseNotesText" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,14,0,0"/></StackPanel></Border></StackPanel></ScrollViewer></Grid>
+<Border Style="{StaticResource CardStyle}" Margin="0,0,0,14"><StackPanel Orientation="Horizontal"><Image Source="Assets/logo.png" Width="90" Height="90" Margin="0,0,20,0"/><StackPanel VerticalAlignment="Center"><TextBlock Text="Installer Analyzer" FontSize="20" FontWeight="Bold"/><Button x:Name="AboutVersionText" Click="AboutVersion_Click" Style="{StaticResource AboutVersionButton}" Margin="0,7,0,0"/><local:AiMessageText FormattedText="[GitHub repository](https://github.com/MicahTheMyers/InstallerAnalyzer)" Margin="0,5,0,0"/></StackPanel></StackPanel></Border><Border x:Name="GitHubUpdateAbout" Style="{StaticResource CardStyle}"><StackPanel><TextBlock Text="Updates" FontSize="18" FontWeight="SemiBold"/><TextBlock x:Name="UpdateStatusText" Text="Click Check for Updates to query GitHub Releases." Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,8,0,14"/><StackPanel Orientation="Horizontal"><Button x:Name="CheckUpdateButton" Content="Check for Updates" Click="CheckForUpdates_Click" Margin="0,0,8,0"/><Button x:Name="InstallUpdateButton" Style="{StaticResource PrimaryButton}" Content="Download &amp; Install Update" Click="InstallUpdate_Click" IsEnabled="False"/></StackPanel><local:AiMessageText x:Name="ReleaseNotesText" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,14,0,0"/></StackPanel></Border></StackPanel></ScrollViewer></Grid>
         </Grid>
       </Grid>
 

@@ -210,6 +210,10 @@ internal static class Program
             SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext(app.Dispatcher));
             File.WriteAllText(Path.Combine(root, "ui-settings.json"), """{"Theme":"Hacker"}""");
             var window = new MainWindow();
+            Check(window.Title == "Installer Analyzer", "Main window title uses Installer Analyzer branding");
+            var dattoPreview = (ComboBox)window.FindName("DattoScriptKindBox");
+            Check(dattoPreview.SelectedItem is ComboBoxItem { Content: "PowerShell payload" },
+                "Datto starts on the PowerShell payload preview");
             var versionClick = typeof(MainWindow).GetMethod("RegisterAboutVersionClick", BindingFlags.Instance | BindingFlags.NonPublic)!;
             bool OpenGameOnClick() => (bool)versionClick.Invoke(window, null)!;
             for (var round = 0; round < 2; round++)
